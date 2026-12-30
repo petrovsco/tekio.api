@@ -20,7 +20,7 @@ export const WeightEntryBody = z.object({
   supersetId: z.string().optional(),
 }).openapi('WeightEntry')
 
-const PATTERNS = Object.keys(MOVEMENT_PATTERNS) as [PatternKey, ...PatternKey[]]
+export const Pattern = z.enum(Object.keys(MOVEMENT_PATTERNS) as [PatternKey, ...PatternKey[]])
 
 const IdParam = z.object({ id: z.string().min(1).openapi({ description: 'The logged lift.' }) })
 
@@ -39,7 +39,7 @@ export const logWeightRoute = createRoute({
             exercise: z.string().trim().min(1).openapi({ description: 'As typed: an alias or a catalogue spelling resolves to its lift.' }),
             sets: z.array(LiftSetBody),
             supersetId: z.uuid().optional().openapi({ description: 'Shared by the lifts done as one superset.' }),
-            pattern: z.enum(PATTERNS).optional().openapi({ description: "The movement, for a lift the catalogue doesn't know." }),
+            pattern: Pattern.optional().openapi({ description: "The movement, for a lift the catalogue doesn't know." }),
           }),
         },
       },

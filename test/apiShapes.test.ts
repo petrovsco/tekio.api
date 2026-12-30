@@ -1,8 +1,11 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
-import { homeRead, adaptationsRead, readinessRead, MUSCLE_QUALITIES, type ReadRows } from '@tekio/core'
+import { homeRead, adaptationsRead, readinessRead, weightsView, finishView, MUSCLE_QUALITIES, type ReadRows } from '@tekio/core'
+import { liftsView, liftView, muscleLiftsView } from '@tekio/core/catalogue'
 import type { StartRows, StartSettings } from '@tekio/core'
-import { HomeBody, AdaptationsBody, ReadinessBody } from '../packages/api/src/readShapes'
+import {
+  HomeBody, AdaptationsBody, ReadinessBody, WeightsViewBody, LiftsViewBody, LiftViewBody, MuscleLiftsViewBody, FinishViewBody,
+} from '../packages/api/src/readShapes'
 import { StartBody } from '../packages/api/src/start'
 
 // RFC 0094: the OpenAPI description of the three reads names every field they
@@ -62,6 +65,20 @@ describe('the reads’ OpenAPI shapes', () => {
       roundTrip(ReadinessBody, read)
     }
     expect(readinessRead(rows, DATE).trend?.days.length).toBeGreaterThan(0)
+  })
+})
+
+describe('the Weights views’ OpenAPI shapes', () => {
+  it('describe every field', () => {
+    const hold = { id: 'w3', date: DATE, exercise: 'Plank', sets: [{ weight: 0, reps: 1, seconds: 45 }] }
+    const weights = [...rows.weights, hold]
+    roundTrip(WeightsViewBody, weightsView(weights, DATE))
+    roundTrip(LiftsViewBody, liftsView({ weights, exerciseMuscles: rows.exerciseMuscles, aliases: [], plans: [] }, DATE))
+    roundTrip(LiftViewBody, liftView({ log: [hold], exerciseAdaptations: {} }, 'Plank', DATE))
+    roundTrip(MuscleLiftsViewBody, muscleLiftsView({ weights, exerciseMuscles: rows.exerciseMuscles }, 'Chest', DATE))
+    const finish = finishView({ ...rows, weights }, [weights[0]], DATE)
+    expect(finish.change).not.toBeNull()
+    roundTrip(FinishViewBody, finish)
   })
 })
 

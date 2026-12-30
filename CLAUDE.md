@@ -222,8 +222,14 @@ readiness sheet, loading only the rows it reads), and Home's two drill-in sheets
 `GET /api/view/cardio?date` (`cardioView`), and chart, `GET /api/view/cardio/progress?date&lens&filter`
 (`cardioProgressView`, every time frame in one answer), `GET /api/view/mobility?date`
 (`mobilityView`), `GET /api/view/profile?date` (`profileView`, the max heart rate and the
-readiness methods), and the week sheet's outlook, `GET /api/view/week?date&start` (`weekView`
-in `@tekio/core/catalogue`); `GET /api/start`, every row the
+readiness methods), the week sheet's outlook, `GET /api/view/week?date&start` (`weekView`
+in `@tekio/core/catalogue`), and Weights: `GET /api/view/weights?date` (`weightsView`, the log),
+`GET /api/view/lifts?date` (`liftsView`, every lift a picker offers with its spellings, and the
+movement question), `GET /api/view/lift?date&exercise&entry` (`liftView`, what one lift's sets can be
+filled from, the sets to beat and its progress), `GET /api/view/muscle/lifts?date&muscle`
+(`muscleLiftsView`), and two that carry a form's sets in a body and write nothing,
+`POST /api/view/one-rep-max` (`oneRepMaxView`) and `POST /api/view/finish` (`finishView`, the body
+map before and after); `GET /api/start`, every row the
 web app opens with in one answer; and the capture routes:
 `POST /api/weights` and `PATCH`/`DELETE /api/weights/{id}`, for each other log
 (`cardio`, `sport`, `sleep`, `sauna`, `cold`, `bodyweight`, `donations`, `mobility`)

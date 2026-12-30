@@ -131,7 +131,7 @@ describe('the API reads', () => {
     const doc = await (await get(api, '/api/openapi.json')).json()
     expect(Object.keys(doc.paths)).toEqual([
       ...['codes', 'codes/{id}', 'session', 'session/renew', 'account', 'account/sessions/{id}', 'account/sessions'].map(p => `/api/auth/v1/${p}`),
-      '/api/read/home', '/api/view/home', '/api/view/adaptations', '/api/view/readiness', '/api/view/muscle', '/api/view/quality', '/api/view/cardio', '/api/view/cardio/progress', '/api/view/mobility', '/api/view/profile', '/api/view/week', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
+      '/api/read/home', '/api/view/home', '/api/view/adaptations', '/api/view/readiness', '/api/view/muscle', '/api/view/quality', '/api/view/cardio', '/api/view/cardio/progress', '/api/view/mobility', '/api/view/profile', '/api/view/week', '/api/view/weights', '/api/view/lifts', '/api/view/lift', '/api/view/muscle/lifts', '/api/view/one-rep-max', '/api/view/finish', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
       ...['cardio', 'sleep', 'bodyweight', 'donations', 'sauna', 'cold', 'sport', 'mobility'].flatMap(p => [`/api/${p}`, `/api/${p}/{id}`]),
       '/api/readiness/{date}/morning-hrv', '/api/readiness/{date}/check-in',
       '/api/plans/lifts', '/api/plans/lifts/{id}', '/api/plans/sessions', '/api/plans/sessions/{id}',
@@ -270,5 +270,60 @@ describe('Mobility, Profile and the week as they are printed (RFC 0118)', () => 
     const past = fakeSupabase(LIVE, [], ['Quadriceps'], ['Back Squat'])
     expect((await (await get(past.api, `/api/view/week?date=${DATE}&start=2026-10-05`, LIVE)).json()).outlook).toBeNull()
     expect(past.calls.some(c => c.url.includes('/planned_exercises'))).toBe(false)
+  })
+})
+
+describe('Weights as it is printed (RFC 0118)', () => {
+  const post = (api: ReturnType<typeof createApi>, path: string, body: object, token = LIVE) =>
+    api.request(path, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    })
+  const lift = { date: DATE, exercise: 'Bench Press', sets: [{ weight: 60, reps: 8 }] }
+
+  it('serves the log and the lifts there are', async () => {
+    const { api, calls } = fakeSupabase(LIVE, [], [], ['Sled Push'])
+    expect(await (await get(api, `/api/view/weights?date=${DATE}`, LIVE)).json())
+      .toMatchObject({ date: DATE, log: [], exercises: [], oneRepMax: { upToReps: 5 } })
+    expect(calls.filter(c => c.url.includes('/rest/v1/')).map(c => c.url.split('/rest/v1/')[1].split('?')[0])).toEqual(['training_sessions'])
+    const { lifts, movements } = await (await get(api, `/api/view/lifts?date=${DATE}`, LIVE)).json()
+    expect(lifts.find((l: { name: string }) => l.name === 'Back Squat').spellings).toContain('Squat')
+    expect(movements[0].label).toBe('Legs')
+    for (const path of ['weights', 'lifts', 'lift', 'muscle/lifts']) {
+      const url = `/api/view/${path}?date=${DATE}&exercise=Row&muscle=Chest`
+      expect((await get(fakeSupabase(null).api, url, LIVE)).status, path).toBe(401)
+    }
+  })
+
+  it('reads one lift’s own entries, a name being no pattern', async () => {
+    const { api, calls } = fakeSupabase(LIVE)
+    const res = await get(api, `/api/view/lift?date=${DATE}&exercise=${encodeURIComponent('50% Row_1')}&entry=se1`, LIVE)
+    expect(await res.json()).toMatchObject({ exercise: '50% Row_1', fills: [], bests: [], progress: { points: [] } })
+    const asked = decodeURIComponent(calls.find(c => c.url.includes('/session_exercises'))!.url)
+    expect(asked).toContain('training_sessions.user_id=eq.rows-owner')
+    expect(asked.replace(/\+/g, ' ')).toContain('exercises.name=ilike.50\\% Row\\_1')
+    expect((await get(api, `/api/view/lift?date=${DATE}`, LIVE)).status).toBe(400)
+  })
+
+  it('lists what can be logged for a muscle', async () => {
+    const view = await (await get(fakeSupabase(LIVE).api, `/api/view/muscle/lifts?date=${DATE}&muscle=Chest`, LIVE)).json()
+    expect(view.lifts.find((l: { name: string }) => l.name === 'Bench Press')).toEqual({ name: 'Bench Press', line: 'not logged yet', today: false, timed: false, sets: [] })
+  })
+
+  it('answers about sets still on the form, writing nothing', async () => {
+    const { api, calls } = fakeSupabase(LIVE)
+    const max = await post(api, '/api/view/one-rep-max', { sets: [{ weight: 100, reps: 3 }] })
+    expect((await max.json()).oneRepMax).toMatchObject({ label: 'Est. 1RM', value: '≈105 kg' })
+    expect(calls.some(c => c.url.includes('/rest/v1/'))).toBe(false)
+    expect(await (await post(api, '/api/view/one-rep-max', { sets: [] })).json()).toEqual({ oneRepMax: null })
+
+    const finish = await post(api, '/api/view/finish', { date: DATE, lifts: [lift] })
+    expect(finish.status).toBe(200)
+    expect(await finish.json()).toEqual({ date: DATE, change: null })
+    expect(calls.every(c => c.method === 'GET')).toBe(true)
+    expect((await post(api, '/api/view/finish', { date: DATE, lifts: [] })).status).toBe(400)
+
+    const refused = fakeSupabase(null).api
+    expect((await post(refused, '/api/view/one-rep-max', { sets: [] })).status).toBe(401)
+    expect((await post(refused, '/api/view/finish', { date: DATE, lifts: [lift] })).status).toBe(401)
   })
 })

@@ -7,8 +7,10 @@ import { DateQuery, ErrorBody, json, failures } from './schemas'
 import {
   HomeBody, AdaptationsBody, ReadinessBody, HomeViewBody, AdaptationsViewBody, ReadinessViewBody,
   MuscleViewBody, QualityViewBody, WholeBody, CardioViewBody, CardioProgressBody,
-  MobilityViewBody, ProfileViewBody, WeekViewBody,
+  MobilityViewBody, ProfileViewBody, WeekViewBody, WeightsViewBody, LiftsViewBody, LiftViewBody, MuscleLiftsViewBody,
+  OneRepMaxBody, FinishViewBody,
 } from './readShapes'
+import { LiftSetBody } from './weights'
 
 export const homeRoute = createRoute({
   method: 'get', path: '/read/home', security: [{ bearer: [] }],
@@ -125,4 +127,78 @@ export const weekViewRoute = createRoute({
     query: z.object({ date: DateQuery, start: DateQuery.openapi({ description: 'The first day of the week shown.', example: '2026-10-19' }) }),
   },
   responses: { 200: json('The week’s view.', WeekViewBody), ...failures },
+})
+
+export const weightsViewRoute = createRoute({
+  method: 'get', path: '/view/weights', security: [{ bearer: [] }], operationId: 'getWeightsView',
+  summary: 'The Weights log as it is printed, newest first, a superset as one row.',
+  request: { query: z.object({ date: DateQuery }) },
+  responses: { 200: json('The Weights view.', WeightsViewBody), ...failures },
+})
+
+export const liftsViewRoute = createRoute({
+  method: 'get', path: '/view/lifts', security: [{ bearer: [] }], operationId: 'getLiftsView',
+  summary: 'Every lift a picker offers, with its other spellings, and the question for a name nothing knows.',
+  request: { query: z.object({ date: DateQuery }) },
+  responses: { 200: json('The lifts.', LiftsViewBody), ...failures },
+})
+
+export const liftViewRoute = createRoute({
+  method: 'get', path: '/view/lift', security: [{ bearer: [] }], operationId: 'getLiftView',
+  summary: 'One lift for its log form: the sessions its sets can be filled from, the sets to beat, and its progress.',
+  request: {
+    query: z.object({
+      date: DateQuery,
+      exercise: z.string().trim().min(1).openapi({ description: 'The lift’s name on file, whatever the case.', example: 'Bench Press' }),
+      entry: z.string().min(1).optional().openapi({ description: 'The log entry being written now: neither its own last time nor its own best.' }),
+    }),
+  },
+  responses: { 200: json('The lift.', LiftViewBody), ...failures },
+})
+
+export const muscleLiftsViewRoute = createRoute({
+  method: 'get', path: '/view/muscle/lifts', security: [{ bearer: [] }], operationId: 'getMuscleLiftsView',
+  summary: 'The lifts that feed one muscle, with what was last done of each.',
+  request: {
+    query: z.object({
+      date: DateQuery,
+      muscle: z.string().min(1).openapi({ description: 'The muscle’s name, as the Home view’s map names it.', example: 'Chest' }),
+    }),
+  },
+  responses: { 200: json('The muscle’s lifts.', MuscleLiftsViewBody), ...failures },
+})
+
+// The two asked about sets still on a form, so they carry them in a body; they
+// write nothing.
+export const oneRepMaxRoute = createRoute({
+  method: 'post', path: '/view/one-rep-max', security: [{ bearer: [] }], operationId: 'askOneRepMax',
+  summary: 'The best one-rep max these sets support, taken to failure.',
+  request: {
+    body: { required: true, content: { 'application/json': { schema: z.object({ sets: z.array(LiftSetBody) }) } } },
+  },
+  responses: { 200: json('The answer.', OneRepMaxBody), ...failures },
+})
+
+export const finishViewRoute = createRoute({
+  method: 'post', path: '/view/finish', security: [{ bearer: [] }], operationId: 'askFinishView',
+  summary: 'What finishing these lifts does to the body map: before and after, and the quality they mostly trained.',
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: z.object({
+            date: DateQuery,
+            lifts: z.array(z.object({
+              id: z.string().min(1).optional().openapi({ description: 'Its log entry, once a set of it is in: the sets given stand in for the entry’s.' }),
+              date: DateQuery,
+              exercise: z.string().trim().min(1),
+              sets: z.array(LiftSetBody),
+            })).min(1).openapi({ description: 'One lift, or the lifts of a superset.' }),
+          }),
+        },
+      },
+    },
+  },
+  responses: { 200: json('The finish view.', FinishViewBody), ...failures },
 })
