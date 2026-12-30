@@ -77,10 +77,12 @@ with the commit. Patch bumps are not tagged.
 | Branch | URL | Worker | Uploaded by |
 |---|---|---|---|
 | `master` | https://api.tekio.fyi, from the next release on | `tekio-api` | hand, at a release |
-| `develop` | https://stg-api.tekio.fyi | `tekio-api-staging` | every push, [staging.yml](.github/workflows/staging.yml) |
+| `develop` | https://stg-api.tekio.fyi | `tekio-api-staging` | every push, by Cloudflare |
 
 [wrangler.jsonc](wrangler.jsonc) describes both. Their addresses are set by hand
-and never stand in that file. Each has two secrets, `SUPABASE_URL` and
+and never stand in that file. Cloudflare builds `develop` itself: the branch and
+the commands are at the Worker, under Settings > Builds, not in this repository.
+Other branches get no preview, because the repository is public. Each Worker has two secrets, `SUPABASE_URL` and
 `SUPABASE_ANON_KEY`, which an upload keeps. The way back from a bad upload is
 `npx wrangler rollback --env staging` (or `production`).
 
