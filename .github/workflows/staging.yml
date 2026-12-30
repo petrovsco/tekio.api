@@ -1,0 +1,57 @@
+# Every push to develop: the checks, then an upload to https://stg-api.tekio.fyi.
+# Production is uploaded by hand at a release, never from here.
+name: Staging
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time. Of those that wait only the newest stays.
+concurrency:
+  group: staging
+
+jobs:
+  # Has no key, so nothing that a package runs here can reach one.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+
+  upload:
+    needs: check
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      # The key can change this one Worker and nothing else.
+      - run: npx wrangler deploy --env staging --message "$GITHUB_SHA"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: The API answers
+        run: |
+          for try in 1 2 3 4 5 6; do
+            sleep 5
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://stg-api.tekio.fyi/api/openapi.json || true)
+            [ "$code" = 200 ] && exit 0
+          done
+          echo "expected 200, got $code"; exit 1
