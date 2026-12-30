@@ -38,6 +38,16 @@ export async function loadPlans(db: Db): Promise<PlannedExercise[]> {
   return plansFromRows((await userRows(db, 'planned_exercises', COLS, 'plan_date')) as PlanRow[])
 }
 
+/** The plans of one day, or of the days up to `to`, not logged yet, in the
+ *  order they were planned. */
+export async function loadOpenPlans(db: Db, from: string, to = from): Promise<PlannedExercise[]> {
+  const { data, error } = await db.client
+    .from('planned_exercises').select(COLS)
+    .eq('user_id', db.userId).gte('plan_date', from).lte('plan_date', to).is('session_exercise_id', null)
+  if (error) throw error
+  return plansFromRows((data ?? []) as PlanRow[])
+}
+
 export function plansFromRows(rows: PlanRow[]): PlannedExercise[] {
   return [...rows]
     .sort((a, b) => b.plan_date.localeCompare(a.plan_date) || a.sort_order - b.sort_order)

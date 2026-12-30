@@ -10,6 +10,10 @@ export const CARDIO_TYPES = ['Running', 'Cycling', 'Swimming', 'Indoor Rowing', 
 
 export const DONATION_TYPES = ['Full Blood', 'Plasma'] as const
 
+/** Mobility minutes per muscle group per week, the Mobility screen's target.
+ *  Not grounded yet: row 7.4 of tekio.rfcs/grounding-inventory.md. */
+export const WEEKLY_STRETCH_TARGET_MIN = 5
+
 /** 56 / 14 — donation-service eligibility rules, convention only (FDA 21 CFR
  * 630.15; the plasma interval is national convention, 72 h-14 d across
  * Europe), NOT physiology. Calendar countdown only - must not feed the

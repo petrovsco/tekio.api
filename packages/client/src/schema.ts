@@ -677,6 +677,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/view/cardio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cardio’s history as it is printed: every cardio and sport session, newest first. */
+        get: operations["getCardioView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/view/cardio/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cardio’s chart as it is drawn, in every time frame, and one sport’s record against its opponents. */
+        get: operations["getCardioProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/view/mobility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mobility as it is printed: this week’s minutes per muscle, each stretch over time and the history. */
+        get: operations["getMobilityView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/view/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile as it is printed: the max heart rate and how readiness is measured. */
+        get: operations["getProfileView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/view/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a week’s planned lifts would leave short, over the days still to come. */
+        get: operations["getWeekView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/read/adaptations": {
         parameters: {
             query?: never;
@@ -4029,6 +4114,12 @@ export interface components {
                 zones: components["schemas"]["ZoneFill"][];
                 callouts: components["schemas"]["MapCallout"][];
             };
+            /** @description The day’s plan still to log; null with none. A layer: the rest of the view is logged work only. */
+            plan: {
+                /** @description The muscles to outline on the map. */
+                reached: string[];
+                line: string;
+            } | null;
             qualities: {
                 /** @description The untouched names, printed in the accent. */
                 untouched: string | null;
@@ -4083,6 +4174,8 @@ export interface components {
             /** @enum {string} */
             key: "vo2max" | "anaerobic_capacity" | "endurance";
             name: string;
+            /** @description What the square counts, for a screen reader. */
+            label: string;
             note: string;
             /** @description 0 to 3 on the stimulus ramp; null is white. */
             step: number | null;
@@ -4289,6 +4382,186 @@ export interface components {
             /** @description The other qualities it credited. */
             also: string | null;
             day: string;
+        };
+        CardioView: {
+            date: string;
+            /** @description Cardio and sport together, newest first. */
+            sessions: components["schemas"]["CardioSessionRow"][];
+            /** @description The names a list can be narrowed to, for each lens. */
+            names: {
+                cardio: string[];
+                sport: string[];
+                all: string[];
+            };
+        };
+        CardioSessionRow: {
+            /** @enum {string} */
+            kind: "cardio" | "sport";
+            /** @description The log entry the row opens. */
+            id: string;
+            date: string;
+            /** @description The date as printed. */
+            day: string;
+            name: string;
+            /** @description Beside the name. */
+            labels: string[];
+            /** @description On a line of their own, with the rating. */
+            marks: string[];
+            rating: number | null;
+            facts: string | null;
+            /** @description The tracker’s own word and its two effects. */
+            effect: string | null;
+            people: string[];
+            notes: string | null;
+        };
+        CardioProgressView: {
+            date: string;
+            /** @enum {string} */
+            lens: "cardio" | "sport" | "all";
+            filter: string;
+            filters: string[];
+            second: {
+                /** @enum {string} */
+                kind: "pace" | "avgHr";
+                label: string;
+            };
+            frames: components["schemas"]["CardioFrame"][];
+            /** @description For one sport that tracks an opponent. */
+            record: {
+                competitors: string[];
+                results: components["schemas"]["CardioResult"][];
+            } | null;
+        };
+        CardioFrame: {
+            /** @enum {string} */
+            frame: "All time" | "Last 30 days" | "Last 90 days" | "This year";
+            /**
+             * @description What a point is. Per session the lines bridge a hole; summed, a hole stays one.
+             * @enum {string}
+             */
+            grain: "session" | "week" | "month";
+            points: components["schemas"]["CardioPoint"][];
+            hasSecond: boolean;
+            /** @description Said in the chart’s place. */
+            empty: string | null;
+        };
+        CardioPoint: {
+            key: string;
+            /** @description The axis label. */
+            label: string;
+            /** @description The point’s own heading. */
+            title: string;
+            /** @description Minutes; null when not logged, 0 in an empty week or month. */
+            duration: number | null;
+            /** @description The second line’s value; null is a hole. */
+            second: number | null;
+            /** @description No neighbour to join on the second line: draw a dot. */
+            lone: boolean;
+        };
+        CardioResult: {
+            /** @description Null is against anyone. */
+            competitor: string | null;
+            /** @enum {string} */
+            frame: "All time" | "Last 30 days" | "Last 90 days" | "This year";
+            win: number;
+            loss: number;
+            tie: number;
+        };
+        MobilityView: {
+            date: string;
+            /** @description This week, furthest from the target first. */
+            volume: {
+                title: string;
+                target: string;
+                rows: components["schemas"]["StretchVolumeRow"][];
+            };
+            stretches: components["schemas"]["StretchLine"][];
+            /** @description Newest first. */
+            sessions: components["schemas"]["MobilitySessionRow"][];
+        };
+        StretchVolumeRow: {
+            muscle: string;
+            value: string;
+            /** @description The bar, out of 100. */
+            pct: number;
+            /** @description The week’s target is met. */
+            met: boolean;
+        };
+        StretchLine: {
+            name: string;
+            /** @description The muscles it was last said to work. */
+            muscles: string[];
+            points: {
+                key: string;
+                label: string;
+                minutes: number;
+            }[];
+        };
+        MobilitySessionRow: {
+            /** @description The log entry the row opens. */
+            id: string;
+            date: string;
+            /** @description The date as printed. */
+            day: string;
+            total: string;
+            stretches: {
+                name: string;
+                value: string;
+                notes: string | null;
+                muscles: string | null;
+            }[];
+        };
+        ProfileView: {
+            date: string;
+            hrMax: {
+                status: string;
+                birthDate: string | null;
+                /** @description The number the person set. */
+                measured: number | null;
+                /** @description The tracker’s peak while it is on offer; accepting it is a PATCH of the profile. */
+                proposal: {
+                    value: number;
+                    text: string;
+                } | null;
+            };
+            readiness: {
+                status: string;
+                /** @description False reads the best method there is data for. */
+                picked: boolean;
+                methods: components["schemas"]["ReadinessMethodRow"][];
+                connect: {
+                    text: string;
+                    sources: {
+                        name: string;
+                        state: string;
+                    }[];
+                    title: string;
+                    how: string;
+                } | null;
+            };
+        };
+        ReadinessMethodRow: {
+            /** @enum {string} */
+            method: "overnight_hrv" | "morning_hrv" | "check_in";
+            label: string;
+            needs: string;
+            /** @description The verdict reads it now, picked or not. */
+            chosen: boolean;
+            tag: {
+                text: string;
+                /** @enum {string} */
+                tone: "ink" | "signal" | "plain";
+            };
+        };
+        WeekView: {
+            date: string;
+            start: string;
+            end: string;
+            /** @description What the week’s plan would leave short, in runs to print end to end, the strong ones in bold; null with no lift left to do. */
+            outlook: {
+                text: string;
+                strong: boolean;
+            }[] | null;
         };
         AdaptationsRead: {
             date: string;
@@ -4878,6 +5151,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QualityView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCardioView: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Cardio view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardioView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCardioProgress: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+                lens: "cardio" | "sport" | "all";
+                /** @description One of the view’s own `filters`. */
+                filter?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chart. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardioProgressView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMobilityView: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Mobility view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobilityView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getProfileView: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Profile view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getWeekView: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+                /** @description The first day of the week shown. */
+                start: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week’s view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekView"];
                 };
             };
             /** @description A parameter is missing or malformed. */

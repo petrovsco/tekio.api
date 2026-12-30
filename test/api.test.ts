@@ -15,7 +15,7 @@ const DATE = '2026-10-20'
 /** A Supabase that accepts `accepted` and answers every table with no rows,
  *  but a profile, and the menu's sections when `sections` holds them. Records
  *  each request's address and bearer token. */
-function fakeSupabase(accepted: string | null, sections: string[] = [], muscles: string[] = []) {
+function fakeSupabase(accepted: string | null, sections: string[] = [], muscles: string[] = [], plans: string[] = []) {
   const calls: { url: string; auth: string | null; method: string }[] = []
   const fakeFetch: typeof fetch = async (input, init) => {
     const url = String(input)
@@ -34,6 +34,12 @@ function fakeSupabase(accepted: string | null, sections: string[] = [], muscles:
     }
     if (url.includes('/muscle_groups')) {
       return json(muscles.map(name => ({ id: name, name, body_region: 'upper', parent_id: null })))
+    }
+    if (url.includes('/planned_exercises')) {
+      return json(plans.map((exercise, i) => ({
+        id: `p${i}`, plan_date: DATE, exercise, target_sets: [{ weight: 40, reps: 8 }], sort_order: i,
+        planned_by: 'user', session_exercise_id: null, superset_group_id: null,
+      })))
     }
     return json([])
   }
@@ -125,7 +131,7 @@ describe('the API reads', () => {
     const doc = await (await get(api, '/api/openapi.json')).json()
     expect(Object.keys(doc.paths)).toEqual([
       ...['codes', 'codes/{id}', 'session', 'session/renew', 'account', 'account/sessions/{id}', 'account/sessions'].map(p => `/api/auth/v1/${p}`),
-      '/api/read/home', '/api/view/home', '/api/view/adaptations', '/api/view/readiness', '/api/view/muscle', '/api/view/quality', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
+      '/api/read/home', '/api/view/home', '/api/view/adaptations', '/api/view/readiness', '/api/view/muscle', '/api/view/quality', '/api/view/cardio', '/api/view/cardio/progress', '/api/view/mobility', '/api/view/profile', '/api/view/week', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
       ...['cardio', 'sleep', 'bodyweight', 'donations', 'sauna', 'cold', 'sport', 'mobility'].flatMap(p => [`/api/${p}`, `/api/${p}/{id}`]),
       '/api/readiness/{date}/morning-hrv', '/api/readiness/{date}/check-in',
       '/api/plans/lifts', '/api/plans/lifts/{id}', '/api/plans/sessions', '/api/plans/sessions/{id}',
@@ -147,6 +153,20 @@ describe('Home as it is printed (RFCs 0096, 0118)', () => {
     expect(calls.some(c => c.url.includes('/bodyweight_logs'))).toBe(true)
     expect((await get(api, `/api/view/home?date=${DATE}`, LIVE)).status).toBe(400)
     expect((await get(fakeSupabase(null).api, `/api/view/home?date=${DATE}&lastNight=2026-10-19`, LIVE)).status).toBe(401)
+  })
+})
+
+describe('Home on a planned day (RFCs 0098, 0118)', () => {
+  it('lays the day\'s open plan over the map, asking only for that day\'s', async () => {
+    const { api, calls } = fakeSupabase(LIVE, [], ['Quadriceps'], ['Back Squat'])
+    const view = await (await get(api, `/api/view/home?date=${DATE}&lastNight=2026-10-19`, LIVE)).json()
+    expect(view.plan.reached).toEqual(['Quadriceps'])
+    expect(view.plan.line).toContain("Today's plan reaches quads.")
+    const asked = calls.find(c => c.url.includes('/planned_exercises'))!.url
+    expect(asked).toContain(`plan_date=gte.${DATE}&plan_date=lte.${DATE}`)
+    expect(asked).toContain('session_exercise_id=is.null')
+    const none = await (await get(fakeSupabase(LIVE).api, `/api/view/home?date=${DATE}&lastNight=2026-10-19`, LIVE)).json()
+    expect(none.plan).toBeNull()
   })
 })
 
@@ -199,5 +219,56 @@ describe('The muscle and quality sheets as they are printed (RFC 0118)', () => {
     expect((await res.json()).sub).toBe('Nothing on record has credited vo₂max yet.')
     expect((await get(api, `/api/view/quality?date=${DATE}&quality=strength`, LIVE)).status).toBe(400)
     expect((await get(fakeSupabase(null).api, `/api/view/quality?date=${DATE}&quality=vo2max`, LIVE)).status).toBe(401)
+  })
+})
+
+describe('Cardio as it is printed (RFC 0118)', () => {
+  it('serves the history and the chart from the cardio and sport logs alone', async () => {
+    const { api, calls } = fakeSupabase(LIVE)
+    const view = await (await get(api, `/api/view/cardio?date=${DATE}`, LIVE)).json()
+    expect(view.sessions).toEqual([])
+    expect(view.names.cardio).toContain('Running')
+    const chart = await (await get(api, `/api/view/cardio/progress?date=${DATE}&lens=sport`, LIVE)).json()
+    expect(chart.filter).toBe('All')
+    expect(chart.frames.map((f: { frame: string }) => f.frame)).toEqual(['All time', 'Last 30 days', 'Last 90 days', 'This year'])
+    expect(calls.some(c => /training_sessions|session_exercises|sleep/.test(c.url))).toBe(false)
+    expect((await get(api, `/api/view/cardio/progress?date=${DATE}&lens=swim`, LIVE)).status).toBe(400)
+    expect((await get(fakeSupabase(null).api, `/api/view/cardio?date=${DATE}`, LIVE)).status).toBe(401)
+  })
+})
+
+describe('Mobility, Profile and the week as they are printed (RFC 0118)', () => {
+  it('serves Mobility from the mobility log alone', async () => {
+    const { api, calls } = fakeSupabase(LIVE)
+    const view = await (await get(api, `/api/view/mobility?date=${DATE}`, LIVE)).json()
+    expect(view).toMatchObject({ date: DATE, volume: { rows: [] }, stretches: [], sessions: [] })
+    expect(calls.some(c => /training_sessions|cardio_sessions|sleep/.test(c.url))).toBe(false)
+    expect((await get(fakeSupabase(null).api, `/api/view/mobility?date=${DATE}`, LIVE)).status).toBe(401)
+  })
+
+  it('serves Profile without the lifts', async () => {
+    const { api, calls } = fakeSupabase(LIVE)
+    const view = await (await get(api, `/api/view/profile?date=${DATE}`, LIVE)).json()
+    expect(view.hrMax.status).not.toBe('')
+    expect(view.readiness.methods.map((m: { method: string }) => m.method)).toEqual(['overnight_hrv', 'morning_hrv', 'check_in'])
+    expect(calls.some(c => /training_sessions|session_exercises/.test(c.url))).toBe(false)
+    expect((await get(fakeSupabase(null).api, `/api/view/profile?date=${DATE}`, LIVE)).status).toBe(401)
+  })
+
+  it('says what the week leaves short, and reads nothing but the plans with none', async () => {
+    const planned = fakeSupabase(LIVE, [], ['Quadriceps', 'Lats'], ['Back Squat'])
+    const view = await (await get(planned.api, `/api/view/week?date=${DATE}&start=2026-10-19`, LIVE)).json()
+    expect(view).toMatchObject({ start: '2026-10-19', end: '2026-10-25' })
+    expect(view.outlook[0]).toEqual({ text: "If you do the week's plan: ", strong: true })
+    expect(planned.calls.find(c => c.url.includes('/planned_exercises'))!.url)
+      .toContain(`plan_date=gte.${DATE}&plan_date=lte.2026-10-25`)
+
+    const none = fakeSupabase(LIVE)
+    expect((await (await get(none.api, `/api/view/week?date=${DATE}&start=2026-10-19`, LIVE)).json()).outlook).toBeNull()
+    expect(none.calls.some(c => c.url.includes('/training_sessions'))).toBe(false)
+
+    const past = fakeSupabase(LIVE, [], ['Quadriceps'], ['Back Squat'])
+    expect((await (await get(past.api, `/api/view/week?date=${DATE}&start=2026-10-05`, LIVE)).json()).outlook).toBeNull()
+    expect(past.calls.some(c => c.url.includes('/planned_exercises'))).toBe(false)
   })
 })

@@ -53,6 +53,9 @@ export function groupBy<T, V = T>(
   return out
 }
 
+/** The distinct values of `xs`, sorted. */
+export const uniqSorted = (xs: string[]): string[] => [...new Set(xs)].sort()
+
 const DAY_MS = 86400000
 
 /** Whole days from `from` to `to` (both YYYY-MM-DD; positive when to > from).
@@ -85,5 +88,12 @@ export function startOfWeek(s: string, weekStart: WeekStartDay = 'monday'): stri
   const day = d.getUTCDay() // 0 = Sunday … 6 = Saturday
   const offset = weekStart === 'monday' ? (day + 6) % 7 : day
   d.setUTCDate(d.getUTCDate() - offset)
+  return d.toISOString().slice(0, 10)
+}
+
+/** The ISO day `n` days after `date`. */
+export function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
 }
