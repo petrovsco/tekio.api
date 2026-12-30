@@ -118,16 +118,44 @@ export const QUALITY_SHORT: Record<Adaptation, string> = {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec']
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-/** A logged day as a row prints it, read on `on`, the person's own day:
- *  "Today", "Yesterday", "Wed 8 Oct", and with its year when that is not this
- *  one. The weekday comes from UTC, so it is the date's own in any time zone. */
-export function fmtDay(date: string, on: string): string {
-  const ago = daysBetween(date, on)
-  if (ago === 0) return 'Today'
-  if (ago === 1) return 'Yesterday'
+/** How a date carries its year: `auto` only when it is not the reading day's
+ *  (3 Mar 2025), `short` always and abbreviated (8 Oct '26), `never` — for a
+ *  chart axis inside one year. */
+type DateYear = 'auto' | 'short' | 'never'
+
+const RELATIVE: Record<number, string> = { [-1]: 'Yesterday', 0: 'Today', 1: 'Tomorrow' }
+
+/** A stored date (YYYY-MM-DD, or YYYY-MM for a month) as the product prints
+ *  it, read on `on`, the person's own day: day first, month as a word — a
+ *  numeric 08/10 reads as August to half the world. "8 Oct", "Oct '26", and
+ *  "Today", "Yesterday" or "Tomorrow" unless `relative` is off (a chart axis,
+ *  where a word among dates breaks the run). The weekday comes from UTC, so it
+ *  is the date's own in any time zone. */
+export function fmtDate(
+  date: string, on: string,
+  { weekday = false, year = 'auto', relative = true }: { weekday?: boolean; year?: DateYear; relative?: boolean } = {},
+): string {
   const [y, m, d] = date.split('-').map(Number)
-  const year = date.slice(0, 4) === on.slice(0, 4) ? '' : ` ${y}`
-  return `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${MONTHS[m - 1]}${year}`
+  if (relative && d) {
+    const word = RELATIVE[daysBetween(on, date)]
+    if (word) return word
+  }
+  const yearPart = year === 'short' ? ` '${String(y).slice(2)}`
+    : year === 'auto' && date.slice(0, 4) !== on.slice(0, 4) ? ` ${y}`
+      : ''
+  if (!d) return `${MONTHS[m - 1]}${yearPart}`
+  const day = weekday ? `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ` : ''
+  return `${day}${d} ${MONTHS[m - 1]}${yearPart}`
+}
+
+/** A logged day as a row prints it: "Today", "Yesterday", "Wed 8 Oct". */
+export const fmtDay = (date: string, on: string): string => fmtDate(date, on, { weekday: true })
+
+/** Minutes over kilometres: "5:16/km". Rounds to the whole second first, as
+ *  below, so 5.995 min reads 6:00, never 5:60. */
+export function fmtPace(mins: number, km: number): string {
+  const total = Math.round((mins / km) * 60)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}/km`
 }
 
 /** Decimal minutes as a clock: "H:MM:SS", or "M:SS" under an hour. Rounds to

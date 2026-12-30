@@ -130,7 +130,7 @@ describe('the API reads', () => {
     const { api } = fakeSupabase(LIVE)
     const doc = await (await get(api, '/api/openapi.json')).json()
     expect(Object.keys(doc.paths)).toEqual([
-      '/api/read/home', '/api/view/home', '/api/view/adaptations', '/api/view/readiness', '/api/view/muscle', '/api/view/quality', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
+      '/api/read/home', '/api/view/home', '/api/view/adaptations', '/api/view/readiness', '/api/view/muscle', '/api/view/quality', '/api/view/cardio', '/api/view/cardio/progress', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
       ...['cardio', 'sleep', 'bodyweight', 'donations', 'sauna', 'cold', 'sport', 'mobility'].flatMap(p => [`/api/${p}`, `/api/${p}/{id}`]),
       '/api/readiness/{date}/morning-hrv', '/api/readiness/{date}/check-in',
       '/api/plans/lifts', '/api/plans/lifts/{id}', '/api/plans/sessions', '/api/plans/sessions/{id}',
@@ -218,5 +218,20 @@ describe('The muscle and quality sheets as they are printed (RFC 0118)', () => {
     expect((await res.json()).sub).toBe('Nothing on record has credited vo₂max yet.')
     expect((await get(api, `/api/view/quality?date=${DATE}&quality=strength`, LIVE)).status).toBe(400)
     expect((await get(fakeSupabase(null).api, `/api/view/quality?date=${DATE}&quality=vo2max`, LIVE)).status).toBe(401)
+  })
+})
+
+describe('Cardio as it is printed (RFC 0118)', () => {
+  it('serves the history and the chart from the cardio and sport logs alone', async () => {
+    const { api, calls } = fakeSupabase(LIVE)
+    const view = await (await get(api, `/api/view/cardio?date=${DATE}`, LIVE)).json()
+    expect(view.sessions).toEqual([])
+    expect(view.names.cardio).toContain('Running')
+    const chart = await (await get(api, `/api/view/cardio/progress?date=${DATE}&lens=sport`, LIVE)).json()
+    expect(chart.filter).toBe('All')
+    expect(chart.frames.map((f: { frame: string }) => f.frame)).toEqual(['All time', 'Last 30 days', 'Last 90 days', 'This year'])
+    expect(calls.some(c => /training_sessions|session_exercises|sleep/.test(c.url))).toBe(false)
+    expect((await get(api, `/api/view/cardio/progress?date=${DATE}&lens=swim`, LIVE)).status).toBe(400)
+    expect((await get(fakeSupabase(null).api, `/api/view/cardio?date=${DATE}`, LIVE)).status).toBe(401)
   })
 })

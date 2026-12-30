@@ -5,7 +5,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { PostgrestClient } from '@supabase/postgrest-js'
 import {
-  KnownError, homeRead, homeView, adaptationsView, readinessView, muscleView, qualityView, adaptationsRead, readinessRead, type ReadRows, type ExposureBout, type MobilityEntry,
+  KnownError, homeRead, homeView, adaptationsView, readinessView, muscleView, qualityView, cardioView, cardioProgressView, adaptationsRead, readinessRead, profileHrMax, type ReadRows, type ExposureBout, type MobilityEntry,
   type NewSportFlags, type SessionPlanPatch,
 } from '@tekio/core'
 import * as rows from '@tekio/db'
@@ -15,7 +15,7 @@ import {
 import { bearer, tokenUserId, tokenAccepted } from './auth'
 import {
   homeRoute, adaptationsRoute, readinessRoute, homeViewRoute, adaptationsViewRoute, readinessViewRoute,
-  muscleViewRoute, qualityViewRoute,
+  muscleViewRoute, qualityViewRoute, cardioViewRoute, cardioProgressRoute,
 } from './reads'
 import { startRoute } from './start'
 import {
@@ -166,6 +166,24 @@ export function createApi(config: ApiConfig) {
     const { date, quality } = c.req.valid('query')
     const rows = await rowsFor(c.req.header('authorization'), date)
     return rows ? c.json(qualityView(rows, quality, date), 200) : c.json(refused, 401)
+  })
+
+  app.openapi(cardioViewRoute, async c => {
+    const { date } = c.req.valid('query')
+    const loaded = await loadedFor(c.req.header('authorization'), db =>
+      Promise.all([rows.loadCardio(db), rows.loadSports(db), rows.loadProfile(db)]))
+    if (!loaded) return c.json(refused, 401)
+    const [cardio, sports, profile] = loaded
+    return c.json(cardioView({ cardio, sports, hrMax: profileHrMax(profile, date) }, date), 200)
+  })
+
+  app.openapi(cardioProgressRoute, async c => {
+    const { date, lens, filter } = c.req.valid('query')
+    const loaded = await loadedFor(c.req.header('authorization'), db =>
+      Promise.all([rows.loadCardio(db), rows.loadSports(db), rows.loadSportTypes(db), rows.loadProfile(db)]))
+    if (!loaded) return c.json(refused, 401)
+    const [cardio, sports, sportTypes, { weekStartDay }] = loaded
+    return c.json(cardioProgressView({ cardio, sports, sportTypes, weekStartDay }, lens, filter, date), 200)
   })
 
   app.openapi(adaptationsRoute, async c => {

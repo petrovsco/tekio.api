@@ -1730,6 +1730,351 @@
           "day"
         ]
       },
+      "CardioView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardioSessionRow"
+            },
+            "description": "Cardio and sport together, newest first."
+          },
+          "names": {
+            "type": "object",
+            "properties": {
+              "cardio": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "sport": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "all": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "cardio",
+              "sport",
+              "all"
+            ],
+            "description": "The names a list can be narrowed to, for each lens."
+          }
+        },
+        "required": [
+          "date",
+          "sessions",
+          "names"
+        ]
+      },
+      "CardioSessionRow": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "cardio",
+              "sport"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The log entry the row opens."
+          },
+          "date": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "description": "The date as printed."
+          },
+          "name": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Beside the name."
+          },
+          "marks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "On a line of their own, with the rating."
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5
+          },
+          "facts": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The tracker’s own word and its two effects."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "date",
+          "day",
+          "name",
+          "labels",
+          "marks",
+          "rating",
+          "facts",
+          "effect",
+          "people",
+          "notes"
+        ]
+      },
+      "CardioProgressView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "lens": {
+            "type": "string",
+            "enum": [
+              "cardio",
+              "sport",
+              "all"
+            ]
+          },
+          "filter": {
+            "type": "string"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "second": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "pace",
+                  "avgHr"
+                ]
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "label"
+            ]
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardioFrame"
+            }
+          },
+          "record": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "competitors": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "results": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CardioResult"
+                }
+              }
+            },
+            "required": [
+              "competitors",
+              "results"
+            ],
+            "description": "For one sport that tracks an opponent."
+          }
+        },
+        "required": [
+          "date",
+          "lens",
+          "filter",
+          "filters",
+          "second",
+          "frames",
+          "record"
+        ]
+      },
+      "CardioFrame": {
+        "type": "object",
+        "properties": {
+          "frame": {
+            "type": "string",
+            "enum": [
+              "All time",
+              "Last 30 days",
+              "Last 90 days",
+              "This year"
+            ]
+          },
+          "grain": {
+            "type": "string",
+            "enum": [
+              "session",
+              "week",
+              "month"
+            ],
+            "description": "What a point is. Per session the lines bridge a hole; summed, a hole stays one."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardioPoint"
+            }
+          },
+          "hasSecond": {
+            "type": "boolean"
+          },
+          "empty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Said in the chart’s place."
+          }
+        },
+        "required": [
+          "frame",
+          "grain",
+          "points",
+          "hasSecond",
+          "empty"
+        ]
+      },
+      "CardioPoint": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "The axis label."
+          },
+          "title": {
+            "type": "string",
+            "description": "The point’s own heading."
+          },
+          "duration": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Minutes; null when not logged, 0 in an empty week or month."
+          },
+          "second": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The second line’s value; null is a hole."
+          },
+          "lone": {
+            "type": "boolean",
+            "description": "No neighbour to join on the second line: draw a dot."
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "title",
+          "duration",
+          "second",
+          "lone"
+        ]
+      },
+      "CardioResult": {
+        "type": "object",
+        "properties": {
+          "competitor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null is against anyone."
+          },
+          "frame": {
+            "type": "string",
+            "enum": [
+              "All time",
+              "Last 30 days",
+              "Last 90 days",
+              "This year"
+            ]
+          },
+          "win": {
+            "type": "integer"
+          },
+          "loss": {
+            "type": "integer"
+          },
+          "tie": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "competitor",
+          "frame",
+          "win",
+          "loss",
+          "tie"
+        ]
+      },
       "AdaptationsRead": {
         "type": "object",
         "properties": {
@@ -3498,6 +3843,145 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QualityView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/cardio": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getCardioView",
+        "summary": "Cardio’s history as it is printed: every cardio and sport session, newest first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Cardio view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/cardio/progress": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getCardioProgress",
+        "summary": "Cardio’s chart as it is drawn, in every time frame, and one sport’s record against its opponents.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cardio",
+                "sport",
+                "all"
+              ]
+            },
+            "required": true,
+            "name": "lens",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "default": "All",
+              "description": "One of the view’s own `filters`."
+            },
+            "required": false,
+            "description": "One of the view’s own `filters`.",
+            "name": "filter",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The chart.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioProgressView"
                 }
               }
             }
