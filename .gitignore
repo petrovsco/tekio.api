@@ -44,9 +44,6 @@ scripts/garmin-sync/dumps/
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
 
-# The packages `node scripts/pack-packages.mjs` builds to publish (RFC 0116)
-.packages/
-
 # Cloudflare's wrangler: its local state, and the made-up or local secrets of `wrangler dev`
 .wrangler/
 .dev.vars*

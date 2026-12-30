@@ -3,7 +3,7 @@ import type { Adaptation } from '../types'
 /** Training modality an adaptation is primarily trained through. */
 type AdaptationModality = 'resistance' | 'cardio'
 
-export interface AdaptationRx {
+interface AdaptationRx {
   /** Load / intensity guidance. */
   load: string
   reps: string
