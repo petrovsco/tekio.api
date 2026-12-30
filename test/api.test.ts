@@ -13,9 +13,9 @@ const LIVE = jwt({ sub: 'login-1', exp: Date.now() / 1000 + 3600, app_metadata: 
 const DATE = '2026-10-20'
 
 /** A Supabase that accepts `accepted` and answers every table with no rows,
- *  but a profile, and the menu's sections when `sections` holds them. Records
- *  each request's address and bearer token. */
-function fakeSupabase(accepted: string | null, sections: string[] = [], muscles: string[] = [], plans: string[] = []) {
+ *  but a profile, unless `profile` is false, and the menu's sections when
+ *  `sections` holds them. Records each request's address and bearer token. */
+function fakeSupabase(accepted: string | null, sections: string[] = [], muscles: string[] = [], plans: string[] = [], profile = true) {
   const calls: { url: string; auth: string | null; method: string }[] = []
   const fakeFetch: typeof fetch = async (input, init) => {
     const url = String(input)
@@ -26,7 +26,7 @@ function fakeSupabase(accepted: string | null, sections: string[] = [], muscles:
     if (url.includes('/auth/v1/user')) {
       return auth === `Bearer ${accepted}` ? json({ id: 'login-1' }) : json({ msg: 'bad jwt' }, 401)
     }
-    if (url.includes('/user_profiles')) {
+    if (url.includes('/user_profiles') && profile) {
       return json({ week_start_day: 'monday', hr_max_override: null, hr_max_source: null, birth_date: null, readiness_method: null })
     }
     if (url.includes('/user_section_config')) {
@@ -63,6 +63,21 @@ describe('the API reads', () => {
     expect(rest.length).toBeGreaterThan(0)
     expect(rest.every(c => c.auth === `Bearer ${LIVE}`)).toBe(true)
     expect(rest.some(c => c.url.includes('user_id=eq.rows-owner'))).toBe(true)
+  })
+
+  it('answers a new account whose profile the first start has yet to write', async () => {
+    // The app asks for Home's view beside the start that writes the row.
+    const { api, calls } = fakeSupabase(LIVE, [], ['Chest'], [], false)
+    const asked = [
+      'read/home', 'view/home?lastNight=2026-10-19', 'view/adaptations', 'view/readiness', 'view/muscle?muscle=Chest',
+      'view/quality?quality=vo2max', 'view/cardio', 'view/cardio/progress?lens=sport', 'view/mobility', 'view/profile', 'view/week?start=2026-10-19',
+    ]
+    for (const path of asked) {
+      const res = await get(api, `/api/${path}${path.includes('?') ? '&' : '?'}date=${DATE}`, LIVE)
+      expect([path, res.status]).toEqual([path, 200])
+    }
+    // Only the start writes it.
+    expect(calls.every(c => c.method === 'GET' || !c.url.includes('/user_profiles'))).toBe(true)
   })
 
   it('serves Adaptations for one quality, and readiness', async () => {
