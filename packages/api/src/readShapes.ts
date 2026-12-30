@@ -11,6 +11,7 @@ import {
   type Gauge, type HomeView, type GateColumn, type MapCallout, type QualityTile, type FoldTile, type ZoneFill,
   type AdaptationsView, type QualityMap, type MuscleListRow, type SpectrumBand,
   type ReadinessView, type ReadinessLogRow, type TrendWords,
+  type MuscleView, type MuscleDimension, type MuscleWeek, type QualityMixItem, type QualityView, type QualitySessionRow,
 } from '@tekio/core'
 
 export const ADAPTATIONS = [
@@ -239,8 +240,11 @@ const QualityMapShape: z.ZodType<QualityMap> = z.object({
   list: z.object({ sub: z.string(), target: z.string(), rows: z.array(MuscleListRowShape) }),
 }).openapi('QualityMap')
 
+/** The three qualities the map cannot carry. */
+export const WholeBody = z.enum(['anaerobic_capacity', 'vo2max', 'endurance'])
+
 const SpectrumBandShape: z.ZodType<SpectrumBand> = z.object({
-  key: z.enum(['anaerobic_capacity', 'vo2max', 'endurance']),
+  key: WholeBody,
   step: Step.nullable().openapi({ description: '0 to 3 on the stimulus ramp; null before anything is logged.' }),
   edge: z.enum(['blank', 'accent', 'none']),
   sub: z.string(),
@@ -294,3 +298,66 @@ export const ReadinessViewBody: z.ZodType<ReadinessView> = z.object({
   footnote: z.string().nullable(),
   log: z.array(ReadinessLogRowShape),
 }).openapi('ReadinessView')
+
+const Percent = z.number().min(0).max(100)
+
+const MuscleDimensionShape: z.ZodType<MuscleDimension> = z.object({
+  value: z.string(),
+  unit: z.string(),
+  pct: Percent.openapi({ description: 'The bar, out of 100.' }),
+  note: z.string(),
+}).openapi('MuscleDimension')
+
+const MuscleWeekShape: z.ZodType<MuscleWeek> = z.object({
+  label: z.string().openapi({ description: "'w1' is the oldest." }),
+  value: z.string(),
+  share: z.number().min(0).max(1).openapi({ description: 'The bar’s height as a share of the chart’s.' }),
+  tone: z.enum(['none', 'under', 'met']).openapi({ description: 'Against the weekly target.' }),
+}).openapi('MuscleWeek')
+
+const QualityMixItemShape: z.ZodType<QualityMixItem> = z.object({
+  key: z.enum(MUSCLE_QUALITIES),
+  label: z.string(),
+  value: z.string(),
+  of: z.string().openapi({ description: "Printed after the value: '/20', '/4 sess'." }),
+  pct: Percent,
+  step: Step,
+  none: z.boolean(),
+}).openapi('QualityMixItem')
+
+export const MuscleViewBody: z.ZodType<MuscleView> = z.object({
+  date: z.string(),
+  muscle: z.string(),
+  verdict: z.object({
+    standing: z.enum(['untrained', 'recovering', 'over', 'gap', 'close'])
+      .openapi({ description: 'What the client draws; `untrained` and `gap` ask for work and read inverted.' }),
+    text: z.string(),
+    sub: z.string(),
+  }),
+  stimulus: MuscleDimensionShape,
+  recovery: MuscleDimensionShape,
+  weeks: z.object({ title: z.string(), target: z.string(), bars: z.array(MuscleWeekShape) }),
+  fedBy: z.array(z.object({ exercise: z.string(), sets: z.string() })),
+  fedByNone: z.string().openapi({ description: 'Said in the list’s place when it is empty.' }),
+  mix: z.object({ title: z.string(), items: z.array(QualityMixItemShape) }),
+}).openapi('MuscleView')
+
+const QualitySessionRowShape: z.ZodType<QualitySessionRow> = z.object({
+  kind: z.enum(['cardio', 'sport']),
+  id: z.string().openapi({ description: 'The log entry the row opens.' }),
+  name: z.string(),
+  facts: z.string(),
+  also: z.string().nullable().openapi({ description: 'The other qualities it credited.' }),
+  day: z.string(),
+}).openapi('QualitySessionRow')
+
+export const QualityViewBody: z.ZodType<QualityView> = z.object({
+  date: z.string(),
+  quality: WholeBody,
+  eyebrow: z.string(),
+  title: z.string(),
+  sub: z.string().nullable(),
+  rows: z.array(QualitySessionRowShape),
+  last: z.object({ label: z.string(), row: QualitySessionRowShape }).nullable()
+    .openapi({ description: 'With an empty window: the newest session that ever credited it.' }),
+}).openapi('QualityView')

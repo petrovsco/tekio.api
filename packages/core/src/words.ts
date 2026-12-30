@@ -5,6 +5,7 @@
 import { GAP_CUTOFF, splitCoverage, type AdaptationSummary } from './adaptations'
 import type { ReadinessMethod } from './fusedRead'
 import type { Adaptation } from './types'
+import { daysBetween } from './utils'
 
 /** A set count: whole numbers plain, halves to one decimal. A muscle's share of
  *  a set is fractional (level 2 links weigh 0.5), so "1.5 sets" is a real read. */
@@ -101,4 +102,40 @@ export function coverageParts(
   const { untouched, short } = splitCoverage(coverage)
   const names = (keys: Adaptation[]) => (keys.length > 0 ? keys.map(k => QUALITY_PROSE[k]).join(', ') : null)
   return { untouched: names(untouched), short: names(short) }
+}
+
+/** The seven's short names, for labels and sheet titles. */
+export const QUALITY_SHORT: Record<Adaptation, string> = {
+  power: 'POWER',
+  strength: 'STRENGTH',
+  hypertrophy: 'HYPERTROPHY',
+  muscular_endurance: 'MUSC. END',
+  anaerobic_capacity: 'ANAEROBIC',
+  vo2max: 'VO₂MAX',
+  endurance: 'ENDURANCE',
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec']
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/** A logged day as a row prints it, read on `on`, the person's own day:
+ *  "Today", "Yesterday", "Wed 8 Oct", and with its year when that is not this
+ *  one. The weekday comes from UTC, so it is the date's own in any time zone. */
+export function fmtDay(date: string, on: string): string {
+  const ago = daysBetween(date, on)
+  if (ago === 0) return 'Today'
+  if (ago === 1) return 'Yesterday'
+  const [y, m, d] = date.split('-').map(Number)
+  const year = date.slice(0, 4) === on.slice(0, 4) ? '' : ` ${y}`
+  return `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${MONTHS[m - 1]}${year}`
+}
+
+/** Decimal minutes as a clock: "H:MM:SS", or "M:SS" under an hour. Rounds to
+ *  the whole second first, so 59.999 min reads 1:00:00, never 59:60. */
+export function formatDurationMins(mins: number): string {
+  const total = Math.round(mins * 60)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = String(total % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }

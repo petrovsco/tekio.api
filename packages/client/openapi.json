@@ -1377,6 +1377,330 @@
           "meta"
         ]
       },
+      "MuscleView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "muscle": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "object",
+            "properties": {
+              "standing": {
+                "type": "string",
+                "enum": [
+                  "untrained",
+                  "recovering",
+                  "over",
+                  "gap",
+                  "close"
+                ],
+                "description": "What the client draws; `untrained` and `gap` ask for work and read inverted."
+              },
+              "text": {
+                "type": "string"
+              },
+              "sub": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "standing",
+              "text",
+              "sub"
+            ]
+          },
+          "stimulus": {
+            "$ref": "#/components/schemas/MuscleDimension"
+          },
+          "recovery": {
+            "$ref": "#/components/schemas/MuscleDimension"
+          },
+          "weeks": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              },
+              "bars": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MuscleWeek"
+                }
+              }
+            },
+            "required": [
+              "title",
+              "target",
+              "bars"
+            ]
+          },
+          "fedBy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "exercise": {
+                  "type": "string"
+                },
+                "sets": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "exercise",
+                "sets"
+              ]
+            }
+          },
+          "fedByNone": {
+            "type": "string",
+            "description": "Said in the list’s place when it is empty."
+          },
+          "mix": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/QualityMixItem"
+                }
+              }
+            },
+            "required": [
+              "title",
+              "items"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "muscle",
+          "verdict",
+          "stimulus",
+          "recovery",
+          "weeks",
+          "fedBy",
+          "fedByNone",
+          "mix"
+        ]
+      },
+      "MuscleDimension": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The bar, out of 100."
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "unit",
+          "pct",
+          "note"
+        ]
+      },
+      "MuscleWeek": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "'w1' is the oldest."
+          },
+          "value": {
+            "type": "string"
+          },
+          "share": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "The bar’s height as a share of the chart’s."
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "none",
+              "under",
+              "met"
+            ],
+            "description": "Against the weekly target."
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "share",
+          "tone"
+        ]
+      },
+      "QualityMixItem": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "strength",
+              "hypertrophy",
+              "muscular_endurance",
+              "power"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "of": {
+            "type": "string",
+            "description": "Printed after the value: '/20', '/4 sess'."
+          },
+          "pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "step": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "none": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value",
+          "of",
+          "pct",
+          "step",
+          "none"
+        ]
+      },
+      "QualityView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "anaerobic_capacity",
+              "vo2max",
+              "endurance"
+            ]
+          },
+          "eyebrow": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sub": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualitySessionRow"
+            }
+          },
+          "last": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "row": {
+                "$ref": "#/components/schemas/QualitySessionRow"
+              }
+            },
+            "required": [
+              "label",
+              "row"
+            ],
+            "description": "With an empty window: the newest session that ever credited it."
+          }
+        },
+        "required": [
+          "date",
+          "quality",
+          "eyebrow",
+          "title",
+          "sub",
+          "rows",
+          "last"
+        ]
+      },
+      "QualitySessionRow": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "cardio",
+              "sport"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The log entry the row opens."
+          },
+          "name": {
+            "type": "string"
+          },
+          "facts": {
+            "type": "string"
+          },
+          "also": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The other qualities it credited."
+          },
+          "day": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "facts",
+          "also",
+          "day"
+        ]
+      },
       "AdaptationsRead": {
         "type": "object",
         "properties": {
@@ -2996,6 +3320,155 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReadinessView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/muscle": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getMuscleView",
+        "summary": "One muscle’s sheet as it is printed: the verdict, stimulus and recovery, six weeks, what fed it and its quality mix.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The muscle’s name, as the Home view’s map names it.",
+              "example": "Chest"
+            },
+            "required": true,
+            "description": "The muscle’s name, as the Home view’s map names it.",
+            "name": "muscle",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The muscle view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MuscleView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such muscle.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/quality": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getQualityView",
+        "summary": "One whole-body quality’s sheet as it is printed: the sessions that credited it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "anaerobic_capacity",
+                "vo2max",
+                "endurance"
+              ]
+            },
+            "required": true,
+            "name": "quality",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The quality view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityView"
                 }
               }
             }

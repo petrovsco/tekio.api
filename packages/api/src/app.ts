@@ -5,7 +5,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { PostgrestClient } from '@supabase/postgrest-js'
 import {
-  KnownError, homeRead, homeView, adaptationsView, readinessView, adaptationsRead, readinessRead, type ReadRows, type ExposureBout, type MobilityEntry,
+  KnownError, homeRead, homeView, adaptationsView, readinessView, muscleView, qualityView, adaptationsRead, readinessRead, type ReadRows, type ExposureBout, type MobilityEntry,
   type NewSportFlags, type SessionPlanPatch,
 } from '@tekio/core'
 import * as rows from '@tekio/db'
@@ -13,7 +13,10 @@ import {
   loadReadRows, saveWeightEntry, updateWeightEntry, deleteWeightEntry, loadOwnWeightSets, ownsRow, ownsRows, type WriteDb,
 } from '@tekio/db'
 import { bearer, tokenUserId, tokenAccepted } from './auth'
-import { homeRoute, adaptationsRoute, readinessRoute, homeViewRoute, adaptationsViewRoute, readinessViewRoute } from './reads'
+import {
+  homeRoute, adaptationsRoute, readinessRoute, homeViewRoute, adaptationsViewRoute, readinessViewRoute,
+  muscleViewRoute, qualityViewRoute,
+} from './reads'
 import { startRoute } from './start'
 import {
   profileRoute, sectionsRoute, sectionShownRoute, lastSyncRoute, requestSyncRoute, syncRunRoute, errorReportRoute,
@@ -142,6 +145,20 @@ export function createApi(config: ApiConfig) {
       sleep, readinessInputs, sauna, cold,
       readinessMethod: profile.readinessMethod, weekStartDay: profile.weekStartDay,
     }, date), 200)
+  })
+
+  app.openapi(muscleViewRoute, async c => {
+    const { date, muscle } = c.req.valid('query')
+    const rows = await rowsFor(c.req.header('authorization'), date)
+    if (!rows) return c.json(refused, 401)
+    if (!rows.muscleGroups.some(g => g.name === muscle)) return c.json({ error: 'No such muscle.' }, 404)
+    return c.json(muscleView(rows, muscle, date), 200)
+  })
+
+  app.openapi(qualityViewRoute, async c => {
+    const { date, quality } = c.req.valid('query')
+    const rows = await rowsFor(c.req.header('authorization'), date)
+    return rows ? c.json(qualityView(rows, quality, date), 200) : c.json(refused, 401)
   })
 
   app.openapi(adaptationsRoute, async c => {
