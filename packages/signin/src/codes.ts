@@ -78,7 +78,8 @@ export async function sendCode(
 
   try {
     await send(codeMail(to, code, asker))
-  } catch {
+  } catch (e) {
+    console.error('Sign-in: the email was not sent.', e instanceof Error ? e.message : '')
     await sql`update signin.email_challenge set closed_at = now() where id = ${id}`
     throw new Refusal('EMAIL_NOT_SENT')
   }
@@ -104,12 +105,13 @@ export async function answerCode(
   }
 
   return sql.begin(async tx => {
+    // The address first, as in `sendCode`, or the two could wait for each
+    // other. It also holds two devices that prove one new address at once.
+    await lock(tx, `address:${c.compared}`)
     // Used once: of two right answers at once, one closes it.
     const closed = await tx`
       update signin.email_challenge set closed_at = now() where id = ${id} and closed_at is null returning id`
     if (!closed.length) throw new Refusal('CODE_ENDED')
-    // Two devices can prove the same new address in the same moment.
-    await lock(tx, `address:${c.compared}`)
     let [account] = await tx<{ id: string; status: string }[]>`
       select a.id, a.status from signin.account a join signin.account_email e on e.account_id = a.id
       where e.compared = ${c.compared}`

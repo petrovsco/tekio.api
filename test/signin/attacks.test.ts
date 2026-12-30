@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { generateKeyPairSync, randomBytes } from 'node:crypto'
+import { createPrivateKey, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApi } from '@tekio/api'
 import { databaseTokens, readSettings } from '@tekio/signin'
@@ -22,12 +22,13 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
   let mailWorks = true
   let databaseWorks = true
   let restCalls: string[] = []
+  let authCalls = 0
 
   const api = createApi({
     supabaseUrl: 'http://supabase.test', anonKey: 'anon', origin: null,
     fetch: async (input, init) => {
       const auth = new Headers(init?.headers).get('authorization') ?? ''
-      if (String(input).includes('/auth/v1/user')) return new Response('{}', { status: 401 })
+      if (String(input).includes('/auth/v1/user')) { authCalls++; return new Response('{}', { status: 401 }) }
       restCalls.push(auth)
       return new Response('[]', { headers: { 'Content-Type': 'application/json' } })
     },
@@ -107,7 +108,7 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
 
   beforeAll(async () => { db = await startDatabase() }, 180_000)
   afterAll(async () => { await db?.stop() })
-  beforeEach(() => { mails = []; mailWorks = true; databaseWorks = true; restCalls = [] })
+  beforeEach(() => { mails = []; mailWorks = true; databaseWorks = true; restCalls = []; authCalls = 0 })
 
   describe('the code', () => {
     it('signs in, opens one account per address, and finds it again', async () => {
@@ -188,6 +189,19 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
       expect(await db.root`select 1 from signin.account_email where compared = ${email}`).toHaveLength(0)
     })
 
+    it('can be answered while the same device asks for another', async () => {
+      const d = new Device()
+      const email = someone()
+      for (let i = 0; i < 4; i++) {
+        const { json } = await d.code(email)
+        const code = lastCode()
+        await db.root`update signin.email_challenge set created_at = created_at - interval '2 minutes' where compared = ${email}`
+        const both = await Promise.all([d.copy().answer(json.id, code), d.copy().code(email)])
+        expect(both.map(r => r.status)).not.toContain(503)
+        await db.root`update signin.email_challenge set created_at = created_at - interval '1 hour' where compared = ${email}`
+      }
+    })
+
     it('makes one account when two devices prove a new address at once', async () => {
       const email = someone()
       const [a, b] = [new Device(), new Device()]
@@ -210,10 +224,11 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
       web.extra['user-agent'] = 'Your account is blocked, call +1 555 or visit http://evil.test Chrome/1'
       await web.code(someone())
       const phone = new Device('app')
-      phone.extra['x-device-name'] = 'Visit https://evil.test/<b>now</b> ' + 'x'.repeat(200)
+      phone.extra['x-device-name'] = 'Account blocked call 0800 555 0199'
       await phone.code(someone())
+      expect(mails.at(-1)!.text).toContain('Asked from: the Tekiō app')
       for (const m of mails) {
-        expect(m.text).not.toMatch(/https?:|evil\.test|blocked|<|x{50}/)
+        expect(m.text).not.toMatch(/https?:|evil\.test|blocked|call|555/)
         expect(m.subject).not.toMatch(/\d/)
       }
     })
@@ -295,6 +310,28 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
       expect((await d.ask('GET', '/sync/garmin')).status).toBe(401)
     })
 
+    it('leaves a token of Supabase’s to Supabase, also one signed with the same key', async () => {
+      const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
+      const head = `${part({ alg: 'ES256', kid: 'test' })}.${part({ iss: 'http://supabase.test/auth/v1', sub: 'a0000000-0000-0000-0000-00000000dead', role: 'authenticated', exp: Date.now() / 1000 + 3600 })}`
+      const signature = sign('sha256', Buffer.from(head), { key: createPrivateKey({ key: jwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' })
+      const d = new Device('app')
+      d.key = `${head}.${signature.toString('base64url')}`
+      expect((await d.ask('GET', '/sync/garmin')).status).toBe(401)
+      expect(authCalls).toBe(1)
+    })
+
+    it('says signed out to a request with no key at all, and is never cached', async () => {
+      const d = new Device()
+      for (const path of ['/auth/v1/session', '/sync/garmin']) {
+        const r = await d.ask('GET', path)
+        expect([r.status, r.json.code], path).toEqual([401, 'SIGNED_OUT'])
+      }
+      await d.signIn(someone())
+      for (const path of ['/auth/v1/session', '/auth/v1/account']) {
+        expect((await d.ask('GET', path)).headers.get('cache-control'), path).toBe('no-store')
+      }
+    })
+
     it('ends at once when signed out, here or from another device', async () => {
       const email = someone()
       const [a, b, c] = [new Device(), new Device('app'), new Device()]
@@ -372,8 +409,19 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
       await renew(lost)
       expect(lost.sessionKey).not.toBe(key)
       expect((await d.session()).status).toBe(200)
+      await db.root`update signin.session_key set made_at = made_at - interval '2 minutes'`
       await renew(d)
+      expect(d.sessionKey).not.toBe(key)
       expect((await d.session()).status).toBe(200)
+    })
+
+    it('signs nobody out when two tabs renew at once, whichever answer lands last', async () => {
+      const d = new Device()
+      await d.signIn(someone())
+      await nextDay()
+      const [a, b] = [d.copy(), d.copy()]
+      await Promise.all([renew(a), renew(b)])
+      for (const tab of [a, b]) expect((await tab.session()).status).toBe(200)
     })
 
     it('ends the session for both, and says so, when an old key comes back', async () => {
@@ -496,10 +544,12 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
 describe('the settings of the sign-in', () => {
   it('do not let it start with a key missing, short, weak or used twice', () => {
     const k = randomBytes(32).toString('base64')
+    const other = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' })
     const bad = [
       { ...raw, hmacKeys: undefined }, { ...raw, hmacKeys: '' }, { ...raw, hmacKeys: `1:${randomBytes(16).toString('base64')}` },
       { ...raw, hmacKeys: `1:${Buffer.alloc(32).toString('base64')}` }, { ...raw, hmacKeys: `2:${k},1:${k}` }, { ...raw, hmacKeys: k },
       { ...raw, databaseKey: undefined }, { ...raw, databaseKey: 'x' }, { ...raw, databaseKey: JSON.stringify({ ...jwk, d: undefined }) },
+      { ...raw, databaseKey: JSON.stringify({ ...jwk, x: other.x, y: other.y }) }, { ...raw, databaseKey: JSON.stringify({ ...jwk, x: 'AAAA' }) },
       { ...raw, hmacKeys: `1:${Buffer.from(jwk.d!, 'base64url').toString('base64')}` },
       { ...raw, origins: undefined }, { ...raw, origins: 'http://app.test' }, { ...raw, origins: 'https://app.test/' }, { ...raw, origins: '*' },
     ]

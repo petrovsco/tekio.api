@@ -92,6 +92,11 @@ export async function renewKey(sql: Sql, session: Session, key: string): Promise
     await tx`select 1 from signin.session where id = ${session.id} for update`
     const [now] = await find(tx, hashOf(key))
     if (!now?.due) return null
+    // Two tabs can ask at once, and the browser keeps whichever answer lands
+    // last. A second key would kill the first, so the first stands for a minute.
+    const waiting = await tx`
+      select 1 from signin.session_key where session_id = ${now.id} and state = 'next' and made_at > now() - interval '1 minute'`
+    if (waiting.length) return null
     const next = newKey(now.client)
     await tx`delete from signin.session_key where session_id = ${now.id} and state = 'next'`
     await tx`insert into signin.session_key (hash, session_id, state) values (${hashOf(next)}, ${now.id}, 'next')`

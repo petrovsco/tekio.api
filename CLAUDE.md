@@ -267,7 +267,12 @@ a minute, so the loaders and the database policies read the person as before.
   disabled**: a cached lookup would keep an ended session alive.
 - **`SIGNIN_DATABASE_KEY` can sign a token for any user.** It is a Worker secret
   and stands nowhere else.
-- **Only `SIGNED_OUT` signs an app out.** Any other failure is a 503.
+- **Before it is switched on, the accounts that exist already get their rows** in
+  `signin.account` and `signin.account_email`, by hand, under the user id their
+  rows are filed under. Without one, the first code to that address opens a new,
+  empty account.
+- **Only `SIGNED_OUT` signs an app out.** Any other failure is a 503, with its
+  reason in the Worker's log (`npx wrangler tail`).
 - **Its tests attack it** ([test/signin/attacks.test.ts](test/signin/attacks.test.ts))
   on a real PostgreSQL: Docker is needed, or `SIGNIN_TEST_DATABASE_URL`. Without
   either they are skipped with a warning, so never push a change to the sign-in

@@ -1,6 +1,6 @@
 // The settings of the sign-in. It does not start with one missing, too short
 // or used twice: this code is public, so all its safety is in these.
-import type { HmacKeys, PrivateJwk } from './keys'
+import { isKeyPair, type HmacKeys, type PrivateJwk } from './keys'
 
 export interface Settings {
   hmac: HmacKeys
@@ -32,7 +32,7 @@ export function readSettings(raw: { hmacKeys?: string; databaseKey?: string; ori
   } catch (e) {
     throw e instanceof SyntaxError ? new Error('Sign-in: SIGNIN_DATABASE_KEY is not JSON') : e
   }
-  if (jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !jwk.d || !jwk.x || !jwk.y || !jwk.kid) {
+  if (jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !jwk.d || !jwk.x || !jwk.y || !jwk.kid || !isKeyPair(jwk)) {
     fail('SIGNIN_DATABASE_KEY is not a private P-256 key with a kid')
   }
   if (seen.has(Buffer.from(jwk.d!, 'base64url').toString('hex'))) fail('one key is used for two things')

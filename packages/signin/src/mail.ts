@@ -8,6 +8,10 @@ export type SendMail = (mail: Mail) => Promise<void>
 
 const where = (a: Pick<Asker, 'deviceName' | 'place'>) => a.deviceName + (a.place ? `, near ${a.place}` : '')
 
+/** An app names its own device, so a stranger could write a line to somebody
+ *  there. The code's email leaves the name out: only the owner has seen it. */
+const asking = (a: Asker) => where(a.client === 'app' ? { ...a, deviceName: 'the Tekiō app' } : a)
+
 export const codeMail = (to: string, code: string, asker: Asker): Mail => ({
   to,
   subject: 'Your Tekiō sign-in code',
@@ -15,7 +19,7 @@ export const codeMail = (to: string, code: string, asker: Asker): Mail => ({
 
 Type this code in Tekiō to sign in. It works for 10 minutes, once, and only on the device that asked for it.
 
-Asked from: ${where(asker)}
+Asked from: ${asking(asker)}
 
 If it was not you, do nothing. Nobody gets in without the code. Never give it to anyone who asks for it.
 `,

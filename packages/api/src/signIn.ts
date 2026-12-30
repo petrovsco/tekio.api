@@ -131,7 +131,12 @@ export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined)
   /** Runs on the sign-in's database. Only a Refusal is an answer; any other
    *  failure must never look like one, or a fault would sign people out. */
   const using = <T>(use: (sql: Sql) => Promise<T>): Promise<T> =>
-    on().database(use).catch(e => { throw e instanceof Refusal ? e : new Unavailable() })
+    on().database(use).catch(e => {
+      if (e instanceof Refusal) throw e
+      // Never the error whole: Postgres puts the row's values beside the message.
+      console.error('Sign-in: no answer.', e instanceof Error ? e.message : '')
+      throw new Unavailable()
+    })
 
   /** 'web' for anything a browser sent: it adds one of these by itself, and no
    *  page can take them off. */
@@ -192,6 +197,18 @@ export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined)
     return {}
   }
 
+  app.use('/auth/v1/*', async (c, next) => {
+    await next()
+    c.header('Cache-Control', 'no-store')
+  })
+
+  /** The answer to a refusal, or null for any other error. */
+  function refusal(err: Error, c: Context): Response | null {
+    if (err instanceof Unavailable) return c.json({ error: 'The sign-in did not answer. Try again.', code: 'UNAVAILABLE' }, 503)
+    if (!(err instanceof Refusal)) return null
+    return c.json({ error: 'The sign-in said no.', code: err.code, ...err.detail }, err.status)
+  }
+
   if (config) {
     app.use('*', async (c, next) => {
       const path = c.req.path.replace(/^\/api/, '')
@@ -199,7 +216,7 @@ export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined)
       if (path.startsWith('/auth/v1/')) return next()
       let token: string | null = null
       // A Supabase token goes on as it came, while both sign-ins are in use.
-      const theirs = /^Bearer\s+(?!tk\w1_)/i.test(c.req.header('authorization') ?? '')
+      const theirs = /^Bearer\s+(?!tk\w1_|\s)/i.test(c.req.header('authorization') ?? '')
       if (!theirs) {
         try {
           if (keyOf(c)) token = await signedIn(c, async (_, s) => tokens!.sign(s.accountId))
@@ -213,7 +230,9 @@ export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined)
         if (token) headers.set('authorization', `Bearer ${token}`)
         c.req.raw = new Request(c.req.raw, { headers })
       }
-      return next()
+      await next()
+      // With no key at all a device is as signed out as with an ended one.
+      if (!theirs && !token && c.res.status === 401) c.res = refusal(new Refusal('SIGNED_OUT'), c)!
     })
   }
 
@@ -260,11 +279,6 @@ export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined)
   return {
     /** Whether a token is one this server made for the request in hand. */
     signed: async (token: string): Promise<boolean> => (tokens ? tokens.signed(token) : false),
-    /** The answer to a refusal, or null for any other error. */
-    refusal(err: Error, c: Context): Response | null {
-      if (err instanceof Unavailable) return c.json({ error: 'The sign-in did not answer. Try again.', code: 'UNAVAILABLE' }, 503)
-      if (!(err instanceof Refusal)) return null
-      return c.json({ error: 'The sign-in said no.', code: err.code, ...err.detail }, err.status)
-    },
+    refusal,
   }
 }
