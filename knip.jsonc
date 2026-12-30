@@ -53,5 +53,8 @@
   // length ever moves. Knip's per-export `@knipignore` tag does not reach this
   // issue type, so the check goes rather than the alias. The rest of knip is
   // what earns its keep; every other finding it has raised was real.
-  "exclude": ["duplicates"]
+  "exclude": ["duplicates"],
+
+  // Run by Cloudflare's build and by hand at a release, from no file here.
+  "ignoreDependencies": ["wrangler"]
 }
