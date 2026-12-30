@@ -5,7 +5,8 @@ import { isKeyPair, type HmacKeys, type PrivateJwk } from './keys'
 export interface Settings {
   hmac: HmacKeys
   databaseKey: PrivateJwk
-  /** The sites that may use the cookie, such as `https://app.example.com`. */
+  /** The sites that may use the cookie, such as `https://app.example.com`. The
+   *  first is the app's own, where the links in the emails lead. */
   origins: string[]
 }
 

@@ -12,6 +12,10 @@ export interface Session {
   client: 'web' | 'app'
   /** Whether the client should ask for a new key now. */
   renewalDue: boolean
+  /** Whether the person proved in the last 10 minutes that it is them. */
+  fresh: boolean
+  /** The hash of the device's key. */
+  device: Buffer
 }
 
 export async function openSession(tx: TransactionSql, accountId: string, device: Buffer, asker: Asker): Promise<{ key: string }> {
@@ -28,14 +32,15 @@ export async function openSession(tx: TransactionSql, accountId: string, device:
 
 interface Found {
   id: string; account_id: string; client: 'web' | 'app'; state: 'next' | 'current' | 'old'
-  in_grace: boolean; due: boolean; stale_seen: boolean
+  in_grace: boolean; due: boolean; stale_seen: boolean; fresh: boolean; device_hash: Buffer
 }
 
 const find = (sql: Sql | TransactionSql, hash: Buffer) => sql<Found[]>`
-  select s.id, s.account_id, s.client, k.state,
+  select s.id, s.account_id, s.client, s.device_hash, k.state,
     coalesce(k.replaced_at > now() - interval '1 minute', false) as in_grace,
     k.state = 'current' and k.made_at < now() - interval '20 hours' as due,
-    s.last_seen_at < now() - interval '1 hour' as stale_seen
+    s.last_seen_at < now() - interval '1 hour' as stale_seen,
+    s.proven_at > now() - interval '10 minutes' as fresh
   from signin.session_key k join signin.session s on s.id = k.session_id join signin.account a on a.id = s.account_id
   where k.hash = ${hash} and s.ended_at is null and a.status = 'active'
     and s.expires_at > now() and s.last_seen_at > now() - interval '90 days'`
@@ -70,7 +75,7 @@ export async function sessionOf(sql: Sql, send: SendMail, key: string): Promise<
     throw new Refusal('SIGNED_OUT')
   }
   if (s.stale_seen) await sql`update signin.session set last_seen_at = now() where id = ${s.id}`
-  return { id: s.id, accountId: s.account_id, client: s.client, renewalDue: s.due }
+  return { id: s.id, accountId: s.account_id, client: s.client, renewalDue: s.due, fresh: s.fresh, device: s.device_hash }
 }
 
 async function endCopied(sql: Sql, send: SendMail, id: string): Promise<void> {

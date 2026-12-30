@@ -1,7 +1,8 @@
-// The emails. Plain text, no links in the code's one: scanners open links, and
+// The emails. Plain text, no links in the codes' ones: scanners open links, and
 // people should not learn to press them. The subject never holds the code,
 // because a locked phone shows it.
 import type { Asker } from './asker'
+import type { Purpose } from './codes'
 
 export interface Mail { to: string; subject: string; text: string }
 export type SendMail = (mail: Mail) => Promise<void>
@@ -12,16 +13,73 @@ const where = (a: Pick<Asker, 'deviceName' | 'place'>) => a.deviceName + (a.plac
  *  there. The code's email leaves the name out: only the owner has seen it. */
 const asking = (a: Asker) => where(a.client === 'app' ? { ...a, deviceName: 'the Tekiō app' } : a)
 
-export const codeMail = (to: string, code: string, asker: Asker): Mail => ({
+const CODE = {
+  sign_in: {
+    subject: 'Your Tekiō sign-in code',
+    does: 'sign in',
+    not: 'If it was not you, do nothing. Nobody gets in without the code.',
+  },
+  confirm: {
+    subject: 'Your Tekiō code to confirm it is you',
+    does: 'confirm that it is you',
+    // Only somebody who is signed in can ask for this one.
+    not: 'If it was not you, somebody else is signed in to your account. Open My account in Tekiō and sign that device out.',
+  },
+  change_email: {
+    subject: 'Your Tekiō code for a new address',
+    does: 'use this address for a Tekiō account',
+    not: 'If it was not you, do nothing. The address is not used without the code.',
+  },
+} as const satisfies Record<Purpose, object>
+
+export const codeMail = (purpose: Purpose, to: string, code: string, asker: Asker): Mail => ({
   to,
-  subject: 'Your Tekiō sign-in code',
+  subject: CODE[purpose].subject,
   text: `${code.slice(0, 4)} ${code.slice(4)}
 
-Type this code in Tekiō to sign in. It works for 10 minutes, once, and only on the device that asked for it.
+Type this code in Tekiō to ${CODE[purpose].does}. It works for 10 minutes, once, and only on the device that asked for it.
 
 Asked from: ${asking(asker)}
 
-If it was not you, do nothing. Nobody gets in without the code. Never give it to anyone who asks for it.
+${CODE[purpose].not} Never give the code to anyone who asks for it.
+`,
+})
+
+const notMe = (link: string) => `If it was not you, open this link and press "It was not me":
+${link}
+
+It signs every device out, and takes this back with every change to the account after it. It works once, for 7 days.
+`
+
+export const newDeviceMail = (to: string, asker: Asker, link: string): Mail => ({
+  to,
+  subject: 'A new device signed in to your Tekiō account',
+  text: `Device: ${asking(asker)}
+
+If it was you, there is nothing to do.
+
+${notMe(link)}`,
+})
+
+/** To the address from before the change, which is the owner's for certain. */
+export const emailChangedMail = (to: string, asker: Asker, link: string): Mail => ({
+  to,
+  subject: 'Your Tekiō account has a new email address',
+  text: `Your Tekiō account was moved from this address to another one. Codes go there from now on, and every other device was signed out.
+
+Changed from: ${asking(asker)}
+
+If it was you, there is nothing to do.
+
+${notMe(link)}`,
+})
+
+export const deletedMail = (to: string): Mail => ({
+  to,
+  subject: 'Your Tekiō account was deleted',
+  text: `Your Tekiō account and everything in it were deleted, as you asked. This cannot be taken back.
+
+If it was not you, somebody could use a device you were signed in on, or read your email. Change the password of your mailbox.
 `,
 })
 

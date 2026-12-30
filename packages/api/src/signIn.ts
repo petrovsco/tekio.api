@@ -10,8 +10,9 @@ import type { Context } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import {
   answerCode, sendCode, accountOf, endOthers, renewKey, sessionOf, signOut,
+  changeEmail, confirm, deleteAccount, sendChangeCode, sendConfirmCode, undo,
   browserName, plainWords, databaseTokens, isKey, newKey, Refusal,
-  type Asker, type SendMail, type Session, type Settings,
+  type Asker, type SendMail, type Service, type Session, type Settings,
 } from '@tekio/signin'
 import { json } from './schemas'
 
@@ -44,6 +45,11 @@ const RefusalBody = z.object({
 const no = (description: string) => json(description, RefusalBody)
 const always = { 403: no('NOT_ALLOWED: another site asked, or a key came in the wrong place.'), 503: no('UNAVAILABLE: the sign-in did not answer. The session, if any, stands.') }
 const signedInOnly = { ...always, 401: no('SIGNED_OUT: the session has ended.') }
+const freshOnly = {
+  ...signedInOnly,
+  403: no('FRESH_SIGN_IN_NEEDED: ask “Is it you?” with a code to the account’s address, then ask for this again. Or NOT_ALLOWED, as elsewhere.'),
+}
+const sending = { 429: no('TOO_MANY_CODES, with the seconds to wait.'), 502: no('EMAIL_NOT_SENT') }
 
 const NewKey = z.object({
   sessionKey: z.string().optional().openapi({ description: 'An app’s session key. A browser gets it in a cookie instead.' }),
@@ -71,7 +77,10 @@ const answerRoute = createRoute({
     params: z.object({ id: z.uuid() }),
     body: { required: true, content: { 'application/json': { schema: z.object({ code: z.string().max(40).openapi({ description: '8 digits; spaces and dashes do not matter.' }) }) } } },
   },
-  responses: { 200: json('Signed in.', NewKey), 400: no('WRONG_CODE, with the tries left.'), 410: no('CODE_ENDED'), ...always },
+  responses: {
+    200: json('Signed in.', NewKey), 400: no('WRONG_CODE, with the tries left.'), 410: no('CODE_ENDED'),
+    409: no('EMAIL_TAKEN: an account was moved away from this address in the last 7 days, and can still come back to it.'), ...always,
+  },
 })
 
 const sessionRoute = createRoute({
@@ -120,12 +129,72 @@ const endAllRoute = createRoute({
   responses: { 204: { description: 'Done.' }, ...signedInOnly },
 })
 
+const Sent = z.object({ id: z.string().openapi({ description: 'What the code is answered with.' }) }).openapi('SentCode')
+const answered = {
+  params: z.object({ id: z.uuid() }),
+  body: { required: true, content: { 'application/json': { schema: z.object({ code: z.string().max(40).openapi({ description: '8 digits; spaces and dashes do not matter.' }) }) } } },
+}
+
+const askConfirmRoute = createRoute({
+  method: 'post', path: '/auth/v1/account/confirm', tags,
+  summary: '“Is it you?”: email a code to the account’s own address.',
+  responses: { 200: json('Sent.', Sent), ...sending, ...signedInOnly },
+})
+
+const confirmRoute = createRoute({
+  method: 'post', path: '/auth/v1/account/confirm/{id}', tags,
+  summary: 'Answer it. For 10 minutes from now the account can be changed on this device.',
+  request: answered,
+  responses: { 204: { description: 'It is them.' }, 400: no('WRONG_CODE, with the tries left.'), 410: no('CODE_ENDED'), ...signedInOnly },
+})
+
+const askEmailRoute = createRoute({
+  method: 'post', path: '/auth/v1/account/email', tags,
+  summary: 'Email a code to the address the account should move to.',
+  request: { body: { required: true, content: { 'application/json': { schema: z.object({ email: z.string().max(320) }) } } } },
+  responses: {
+    200: json('Sent.', Sent), 400: no('EMAIL_NOT_VALID'), 409: no('EMAIL_TAKEN: it is the account’s address already.'), ...sending, ...freshOnly,
+  },
+})
+
+const changeEmailRoute = createRoute({
+  method: 'post', path: '/auth/v1/account/email/{id}', tags,
+  summary: 'Answer it: the account moves to that address, every other device is signed out, and the old address is told, with a way to take it back.',
+  request: answered,
+  responses: {
+    204: { description: 'Moved.' }, 400: no('WRONG_CODE, with the tries left.'), 410: no('CODE_ENDED'),
+    409: no('EMAIL_TAKEN: another account has the address, or had it in the last 7 days.'),
+    502: no('EMAIL_NOT_SENT: the old address could not be told, so nothing was changed.'), ...signedInOnly,
+  },
+})
+
+const deleteRoute = createRoute({
+  method: 'delete', path: '/auth/v1/account', tags,
+  summary: 'Delete the account and everything in it, at once and for good.',
+  responses: { 204: { description: 'Deleted.' }, ...freshOnly },
+})
+
+const undoRoute = createRoute({
+  method: 'post', path: '/auth/v1/undo', tags,
+  summary: '“It was not me”, from the link in an email: takes that change back with every later one, and signs every device out.',
+  request: { body: { required: true, content: { 'application/json': { schema: z.object({ key: z.string().max(100).openapi({ description: 'What stands after the # in the link.' }) }) } } } },
+  responses: {
+    200: json('Taken back.', z.object({ email: z.string().openapi({ description: 'The address the account has from now on, where the link was sent.' }) })),
+    410: no('UNDO_ENDED: used already, or older than 7 days.'), ...always,
+  },
+})
+
 export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined) {
   const tokens = config && databaseTokens(config.settings.databaseKey)
 
   const on = (): SignInConfig => {
     if (!config) throw new Unavailable()
     return config
+  }
+
+  const service = (): Service => {
+    const { settings, send } = on()
+    return { hmac: settings.hmac, send, site: settings.origins[0] }
   }
 
   /** Runs on the sign-in's database. Only a Refusal is an answer; any other
@@ -239,7 +308,7 @@ export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined)
   app.openapi(sendRoute, async c => {
     const a = asker(c)
     const deviceKey = a.deviceKey ?? newKey('device')
-    const { id } = await using(sql => sendCode(sql, on().settings.hmac, on().send, c.req.valid('json').email, deviceKey, a))
+    const { id } = await using(sql => sendCode(sql, service(), c.req.valid('json').email, deviceKey, a))
     if (a.client === 'web') setCookie(c, DEVICE, deviceKey, { ...COOKIE, maxAge: 400 * DAY })
     return c.json({ id, ...(a.client === 'app' && !a.deviceKey ? { deviceKey } : {}) }, 200)
   })
@@ -248,7 +317,7 @@ export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined)
     const a = asker(c)
     if (!a.deviceKey) throw new Refusal('CODE_ENDED')
     const { key } = await using(sql =>
-      answerCode(sql, on().settings.hmac, c.req.valid('param').id, c.req.valid('json').code, a.deviceKey!, a))
+      answerCode(sql, service(), c.req.valid('param').id, c.req.valid('json').code, a.deviceKey!, a))
     return c.json(give(c, a.client, key), 200)
   })
 
@@ -274,6 +343,33 @@ export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined)
   app.openapi(endAllRoute, async c => {
     await signedIn(c, (sql, s) => endOthers(sql, s))
     return c.body(null, 204)
+  })
+
+  app.openapi(askConfirmRoute, async c => {
+    const a = asker(c)
+    return c.json(await signedIn(c, (sql, s) => sendConfirmCode(sql, service(), s, a)), 200)
+  })
+  app.openapi(confirmRoute, async c => {
+    await signedIn(c, (sql, s) => confirm(sql, service(), s, c.req.valid('param').id, c.req.valid('json').code))
+    return c.body(null, 204)
+  })
+  app.openapi(askEmailRoute, async c => {
+    const a = asker(c)
+    return c.json(await signedIn(c, (sql, s) => sendChangeCode(sql, service(), s, c.req.valid('json').email, a)), 200)
+  })
+  app.openapi(changeEmailRoute, async c => {
+    const a = asker(c)
+    await signedIn(c, (sql, s) => changeEmail(sql, service(), s, c.req.valid('param').id, c.req.valid('json').code, a))
+    return c.body(null, 204)
+  })
+  app.openapi(deleteRoute, async c => {
+    await signedIn(c, (sql, s) => deleteAccount(sql, service(), s))
+    deleteCookie(c, SESSION, COOKIE)
+    return c.body(null, 204)
+  })
+  app.openapi(undoRoute, async c => {
+    asker(c) // Another site's page may not press it.
+    return c.json(await using(sql => undo(sql, c.req.valid('json').key)), 200)
   })
 
   return {

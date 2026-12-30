@@ -4,7 +4,7 @@ import { createECDH, createHash, createHmac, randomBytes, randomInt, timingSafeE
 
 /** Every kind of key starts with its kind and version, so a secret scanner
  *  knows one when it sees it, and one sent in the wrong place is refused. */
-export const PREFIX = { web: 'tkw1_', app: 'tka1_', device: 'tkd1_' } as const
+export const PREFIX = { web: 'tkw1_', app: 'tka1_', device: 'tkd1_', undo: 'tku1_' } as const
 
 export const newKey = (kind: keyof typeof PREFIX): string => PREFIX[kind] + randomBytes(32).toString('base64url')
 

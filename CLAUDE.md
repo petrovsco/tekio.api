@@ -276,6 +276,19 @@ a minute, so the loaders and the database policies read the person as before.
   `signin.account` and `signin.account_email`, by hand, under the user id their
   rows are filed under. Without one, the first code to that address opens a new,
   empty account.
+- **Changing the account needs more than a session**: a sign-in or an emailed code
+  from the last 10 minutes on that device. The app does not count the minutes. It
+  asks for the change, and on `FRESH_SIGN_IN_NEEDED` asks "Is it you?"
+  (`/account/confirm`) and then for the same change again.
+- **A new device and a changed email are told by email**, with a link that takes
+  them back for 7 days ("It was not me"). It takes back every later change too and
+  signs every device out. The link leads to `/undo` on the first of
+  `SIGNIN_ORIGINS`, with its key after the `#`. For those days nobody else can have
+  the address an account was moved away from.
+- **Deleting an account is one database function**, `signin.delete_account`, the only
+  thing the sign-in's role can do outside its own schema. It deletes from every table
+  in `public` that has a `user_id`, so a new table with a person's rows needs that
+  column, or a foreign key with `on delete cascade` to one that has it.
 - **Only `SIGNED_OUT` signs an app out.** Any other failure is a 503, with its
   reason in the Worker's log (`npx wrangler tail`).
 - **Its tests attack it** ([test/signin/attacks.test.ts](test/signin/attacks.test.ts))
