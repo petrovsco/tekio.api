@@ -90,3 +90,10 @@ export function startOfWeek(s: string, weekStart: WeekStartDay = 'monday'): stri
   d.setUTCDate(d.getUTCDate() - offset)
   return d.toISOString().slice(0, 10)
 }
+
+/** The ISO day `n` days after `date`. */
+export function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}

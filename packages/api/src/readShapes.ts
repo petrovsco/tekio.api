@@ -13,7 +13,9 @@ import {
   type ReadinessView, type ReadinessLogRow, type TrendWords,
   type MuscleView, type MuscleDimension, type MuscleWeek, type QualityMixItem, type QualityView, type QualitySessionRow,
   type CardioView, type CardioSessionRow, type CardioProgressView, type CardioFrame, type CardioPoint,
+  type MobilityView, type MobilitySessionRow, type StretchVolumeRow, type ProfileView, type ReadinessMethodRow,
 } from '@tekio/core'
+import type { WeekView } from '@tekio/core/catalogue'
 
 export const ADAPTATIONS = [
   'power', 'strength', 'hypertrophy', 'muscular_endurance', 'anaerobic_capacity', 'vo2max', 'endurance',
@@ -423,3 +425,68 @@ export const CardioProgressBody: z.ZodType<CardioProgressView> = z.object({
     }).openapi('CardioResult')),
   }).nullable().openapi({ description: 'For one sport that tracks an opponent.' }),
 }).openapi('CardioProgressView')
+
+const StretchVolumeRowShape: z.ZodType<StretchVolumeRow> = z.object({
+  muscle: z.string(),
+  value: z.string(),
+  pct: Percent.openapi({ description: 'The bar, out of 100.' }),
+  met: z.boolean().openapi({ description: 'The week’s target is met.' }),
+}).openapi('StretchVolumeRow')
+
+const MobilitySessionRowShape: z.ZodType<MobilitySessionRow> = z.object({
+  id: z.string().openapi({ description: 'The log entry the row opens.' }),
+  date: z.string(),
+  day: z.string().openapi({ description: 'The date as printed.' }),
+  total: z.string(),
+  stretches: z.array(z.object({
+    name: z.string(), value: z.string(), notes: z.string().nullable(), muscles: z.string().nullable(),
+  })),
+}).openapi('MobilitySessionRow')
+
+export const MobilityViewBody: z.ZodType<MobilityView> = z.object({
+  date: z.string(),
+  volume: z.object({ title: z.string(), target: z.string(), rows: z.array(StretchVolumeRowShape) })
+    .openapi({ description: 'This week, furthest from the target first.' }),
+  stretches: z.array(z.object({
+    name: z.string(),
+    muscles: z.array(z.string()).openapi({ description: 'The muscles it was last said to work.' }),
+    points: z.array(z.object({ key: z.string(), label: z.string(), minutes: z.number() })),
+  }).openapi('StretchLine')),
+  sessions: z.array(MobilitySessionRowShape).openapi({ description: 'Newest first.' }),
+}).openapi('MobilityView')
+
+const ReadinessMethodRowShape: z.ZodType<ReadinessMethodRow> = z.object({
+  method: z.enum(READINESS_METHODS),
+  label: z.string(),
+  needs: z.string(),
+  chosen: z.boolean().openapi({ description: 'The verdict reads it now, picked or not.' }),
+  tag: z.object({ text: z.string(), tone: z.enum(['ink', 'signal', 'plain']) }),
+}).openapi('ReadinessMethodRow')
+
+export const ProfileViewBody: z.ZodType<ProfileView> = z.object({
+  date: z.string(),
+  hrMax: z.object({
+    status: z.string(),
+    birthDate: z.string().nullable(),
+    measured: z.number().nullable().openapi({ description: 'The number the person set.' }),
+    proposal: z.object({ value: z.number(), text: z.string() }).nullable()
+      .openapi({ description: 'The tracker’s peak while it is on offer; accepting it is a PATCH of the profile.' }),
+  }),
+  readiness: z.object({
+    status: z.string(),
+    picked: z.boolean().openapi({ description: 'False reads the best method there is data for.' }),
+    methods: z.array(ReadinessMethodRowShape),
+    connect: z.object({
+      text: z.string(), sources: z.array(z.object({ name: z.string(), state: z.string() })), title: z.string(), how: z.string(),
+    }).nullable(),
+  }),
+}).openapi('ProfileView')
+
+export const WeekViewBody: z.ZodType<WeekView> = z.object({
+  date: z.string(),
+  start: z.string(),
+  end: z.string(),
+  outlook: z.array(z.object({ text: z.string(), strong: z.boolean() })).nullable().openapi({
+    description: 'What the week’s plan would leave short, in runs to print end to end, the strong ones in bold; null with no lift left to do.',
+  }),
+}).openapi('WeekView')

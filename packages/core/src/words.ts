@@ -129,16 +129,18 @@ const RELATIVE: Record<number, string> = { [-1]: 'Yesterday', 0: 'Today', 1: 'To
  *  it, read on `on`, the person's own day: day first, month as a word — a
  *  numeric 08/10 reads as August to half the world. "8 Oct", "Oct '26", and
  *  "Today", "Yesterday" or "Tomorrow" unless `relative` is off (a chart axis,
- *  where a word among dates breaks the run). The weekday comes from UTC, so it
+ *  where a word among dates breaks the run); `midSentence` lowercases the word
+ *  inside a sentence: "a ride, yesterday". The weekday comes from UTC, so it
  *  is the date's own in any time zone. */
 export function fmtDate(
   date: string, on: string,
-  { weekday = false, year = 'auto', relative = true }: { weekday?: boolean; year?: DateYear; relative?: boolean } = {},
+  { weekday = false, year = 'auto', relative = true, midSentence = false }:
+    { weekday?: boolean; year?: DateYear; relative?: boolean; midSentence?: boolean } = {},
 ): string {
   const [y, m, d] = date.split('-').map(Number)
   if (relative && d) {
     const word = RELATIVE[daysBetween(on, date)]
-    if (word) return word
+    if (word) return midSentence ? word.toLowerCase() : word
   }
   const yearPart = year === 'short' ? ` '${String(y).slice(2)}`
     : year === 'auto' && date.slice(0, 4) !== on.slice(0, 4) ? ` ${y}`

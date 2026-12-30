@@ -220,7 +220,10 @@ readiness sheet, loading only the rows it reads), and Home's two drill-in sheets
 `GET /api/view/muscle?date&muscle` (`muscleView`) and `GET /api/view/quality?date&quality`
 (`qualityView`), and Cardio's history,
 `GET /api/view/cardio?date` (`cardioView`), and chart, `GET /api/view/cardio/progress?date&lens&filter`
-(`cardioProgressView`, every time frame in one answer); `GET /api/start`, every row the
+(`cardioProgressView`, every time frame in one answer), `GET /api/view/mobility?date`
+(`mobilityView`), `GET /api/view/profile?date` (`profileView`, the max heart rate and the
+readiness methods), and the week sheet's outlook, `GET /api/view/week?date&start` (`weekView`
+in `@tekio/core/catalogue`); `GET /api/start`, every row the
 web app opens with in one answer; and the capture routes:
 `POST /api/weights` and `PATCH`/`DELETE /api/weights/{id}`, for each other log
 (`cardio`, `sport`, `sleep`, `sauna`, `cold`, `bodyweight`, `donations`, `mobility`)

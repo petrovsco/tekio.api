@@ -7,7 +7,7 @@ import {
   QUALITY_STALENESS_DAYS, MUSCLE_WINDOW_DAYS,
   MUSCLE_SET_TARGET, DONATION_SUPPRESSION, DONATION_ELIGIBILITY_DAYS,
 } from './constants/reads'
-import { LEVEL_WEIGHT, today, daysBetween, groupBy } from './utils'
+import { LEVEL_WEIGHT, addDays, today, daysBetween, groupBy } from './utils'
 import {
   classifyCardioAdaptations, classifySportAdaptations,
   classifyWeightSet, resolveExerciseAdaptation, muscleStimulus, perMuscleVolume,
@@ -26,15 +26,8 @@ export type { MuscleQuality }
  *  is judged over MUSCLE_WINDOW_DAYS (roadmap 039 §6.6). */
 export const HISTORY_WEEKS = 6
 
-/** YYYY-MM-DD `n` days after `date` (negative = before). */
-function shiftDate(date: string, n: number): string {
-  const d = new Date(date)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
-}
-
 /** The inclusive muscle window ending on `date`: the last MUSCLE_WINDOW_DAYS days (039 S12). */
-export const muscleWindow = (date: string) => ({ from: shiftDate(date, 1 - MUSCLE_WINDOW_DAYS), to: date })
+export const muscleWindow = (date: string) => ({ from: addDays(date, 1 - MUSCLE_WINDOW_DAYS), to: date })
 
 const avg = (vals: number[]): number => vals.reduce((s, v) => s + v, 0) / vals.length
 
@@ -189,7 +182,7 @@ function lastDosedDates(
   exerciseMuscles: ExerciseMuscleLink[],
   date: string,
 ): Record<string, string> {
-  const from = shiftDate(date, 1 - RECOVER_DAYS)
+  const from = addDays(date, 1 - RECOVER_DAYS)
   const linksByExercise = groupBy(
     exerciseMuscles.filter(l => l.contribution === 'stimulus' && (LEVEL_WEIGHT[l.level] ?? 0) > 0),
     l => l.exercise.toLowerCase(),

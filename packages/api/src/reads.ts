@@ -7,6 +7,7 @@ import { DateQuery, ErrorBody, json, failures } from './schemas'
 import {
   HomeBody, AdaptationsBody, ReadinessBody, HomeViewBody, AdaptationsViewBody, ReadinessViewBody,
   MuscleViewBody, QualityViewBody, WholeBody, CardioViewBody, CardioProgressBody,
+  MobilityViewBody, ProfileViewBody, WeekViewBody,
 } from './readShapes'
 
 export const homeRoute = createRoute({
@@ -101,4 +102,27 @@ export const cardioProgressRoute = createRoute({
     }),
   },
   responses: { 200: json('The chart.', CardioProgressBody), ...failures },
+})
+
+export const mobilityViewRoute = createRoute({
+  method: 'get', path: '/view/mobility', security: [{ bearer: [] }], operationId: 'getMobilityView',
+  summary: 'Mobility as it is printed: this week’s minutes per muscle, each stretch over time and the history.',
+  request: { query: z.object({ date: DateQuery }) },
+  responses: { 200: json('The Mobility view.', MobilityViewBody), ...failures },
+})
+
+export const profileViewRoute = createRoute({
+  method: 'get', path: '/view/profile', security: [{ bearer: [] }], operationId: 'getProfileView',
+  summary: 'Profile as it is printed: the max heart rate and how readiness is measured.',
+  request: { query: z.object({ date: DateQuery }) },
+  responses: { 200: json('The Profile view.', ProfileViewBody), ...failures },
+})
+
+export const weekViewRoute = createRoute({
+  method: 'get', path: '/view/week', security: [{ bearer: [] }], operationId: 'getWeekView',
+  summary: 'What a week’s planned lifts would leave short, over the days still to come.',
+  request: {
+    query: z.object({ date: DateQuery, start: DateQuery.openapi({ description: 'The first day of the week shown.', example: '2026-10-19' }) }),
+  },
+  responses: { 200: json('The week’s view.', WeekViewBody), ...failures },
 })
