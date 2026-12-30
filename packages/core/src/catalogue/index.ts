@@ -5,3 +5,4 @@
 export * from './movementPatterns'
 export * from './exerciseCatalogue'
 export * from './planPreview'
+export * from './weekView'

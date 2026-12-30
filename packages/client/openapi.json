@@ -2075,6 +2075,399 @@
           "tie"
         ]
       },
+      "MobilityView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/StretchVolumeRow"
+                }
+              }
+            },
+            "required": [
+              "title",
+              "target",
+              "rows"
+            ],
+            "description": "This week, furthest from the target first."
+          },
+          "stretches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StretchLine"
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MobilitySessionRow"
+            },
+            "description": "Newest first."
+          }
+        },
+        "required": [
+          "date",
+          "volume",
+          "stretches",
+          "sessions"
+        ]
+      },
+      "StretchVolumeRow": {
+        "type": "object",
+        "properties": {
+          "muscle": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The bar, out of 100."
+          },
+          "met": {
+            "type": "boolean",
+            "description": "The week’s target is met."
+          }
+        },
+        "required": [
+          "muscle",
+          "value",
+          "pct",
+          "met"
+        ]
+      },
+      "StretchLine": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "muscles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The muscles it was last said to work."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "minutes"
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "muscles",
+          "points"
+        ]
+      },
+      "MobilitySessionRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The log entry the row opens."
+          },
+          "date": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "description": "The date as printed."
+          },
+          "total": {
+            "type": "string"
+          },
+          "stretches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "muscles": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "value",
+                "notes",
+                "muscles"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "day",
+          "total",
+          "stretches"
+        ]
+      },
+      "ProfileView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "hrMax": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string"
+              },
+              "birthDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "measured": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The number the person set."
+              },
+              "proposal": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "number"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "text"
+                ],
+                "description": "The tracker’s peak while it is on offer; accepting it is a PATCH of the profile."
+              }
+            },
+            "required": [
+              "status",
+              "birthDate",
+              "measured",
+              "proposal"
+            ]
+          },
+          "readiness": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string"
+              },
+              "picked": {
+                "type": "boolean",
+                "description": "False reads the best method there is data for."
+              },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ReadinessMethodRow"
+                }
+              },
+              "connect": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "state"
+                      ]
+                    }
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "how": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text",
+                  "sources",
+                  "title",
+                  "how"
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "picked",
+              "methods",
+              "connect"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "hrMax",
+          "readiness"
+        ]
+      },
+      "ReadinessMethodRow": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "overnight_hrv",
+              "morning_hrv",
+              "check_in"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "needs": {
+            "type": "string"
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "The verdict reads it now, picked or not."
+          },
+          "tag": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "ink",
+                  "signal",
+                  "plain"
+                ]
+              }
+            },
+            "required": [
+              "text",
+              "tone"
+            ]
+          }
+        },
+        "required": [
+          "method",
+          "label",
+          "needs",
+          "chosen",
+          "tag"
+        ]
+      },
+      "WeekView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "outlook": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "strong": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "text",
+                "strong"
+              ]
+            },
+            "description": "What the week’s plan would leave short, in runs to print end to end, the strong ones in bold; null with no lift left to do."
+          }
+        },
+        "required": [
+          "date",
+          "start",
+          "end",
+          "outlook"
+        ]
+      },
       "AdaptationsRead": {
         "type": "object",
         "properties": {
@@ -3982,6 +4375,189 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CardioProgressView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/mobility": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getMobilityView",
+        "summary": "Mobility as it is printed: this week’s minutes per muscle, each stretch over time and the history.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Mobility view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobilityView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/profile": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getProfileView",
+        "summary": "Profile as it is printed: the max heart rate and how readiness is measured.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Profile view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/week": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getWeekView",
+        "summary": "What a week’s planned lifts would leave short, over the days still to come.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The first day of the week shown.",
+              "example": "2026-10-19"
+            },
+            "required": true,
+            "description": "The first day of the week shown.",
+            "name": "start",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The week’s view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekView"
                 }
               }
             }

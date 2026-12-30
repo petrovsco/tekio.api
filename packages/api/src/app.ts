@@ -5,7 +5,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { PostgrestClient } from '@supabase/postgrest-js'
 import {
-  KnownError, homeRead, homeView, adaptationsView, readinessView, muscleView, qualityView, cardioView, cardioProgressView, adaptationsRead, readinessRead, profileHrMax, type ReadRows, type ExposureBout, type MobilityEntry,
+  KnownError, homeRead, homeView, adaptationsView, readinessView, muscleView, qualityView, cardioView, cardioProgressView, mobilityView, profileView, adaptationsRead, readinessRead, profileHrMax, type ReadRows, type ExposureBout, type MobilityEntry,
   type NewSportFlags, type SessionPlanPatch,
 } from '@tekio/core'
 import * as rows from '@tekio/db'
@@ -15,7 +15,7 @@ import {
 import { bearer, tokenUserId, tokenAccepted } from './auth'
 import {
   homeRoute, adaptationsRoute, readinessRoute, homeViewRoute, adaptationsViewRoute, readinessViewRoute,
-  muscleViewRoute, qualityViewRoute, cardioViewRoute, cardioProgressRoute,
+  muscleViewRoute, qualityViewRoute, cardioViewRoute, cardioProgressRoute, mobilityViewRoute, profileViewRoute, weekViewRoute,
 } from './reads'
 import { startRoute } from './start'
 import {
@@ -184,6 +184,40 @@ export function createApi(config: ApiConfig) {
     if (!loaded) return c.json(refused, 401)
     const [cardio, sports, sportTypes, { weekStartDay }] = loaded
     return c.json(cardioProgressView({ cardio, sports, sportTypes, weekStartDay }, lens, filter, date), 200)
+  })
+
+  app.openapi(mobilityViewRoute, async c => {
+    const { date } = c.req.valid('query')
+    const loaded = await loadedFor(c.req.header('authorization'), db =>
+      Promise.all([rows.loadMobility(db), rows.loadProfile(db)]))
+    if (!loaded) return c.json(refused, 401)
+    const [mobility, { weekStartDay }] = loaded
+    return c.json(mobilityView({ mobility, weekStartDay }, date), 200)
+  })
+
+  app.openapi(profileViewRoute, async c => {
+    const { date } = c.req.valid('query')
+    const loaded = await loadedFor(c.req.header('authorization'), db => Promise.all([
+      rows.loadCardio(db), rows.loadSports(db), rows.loadSleep(db), rows.loadReadinessInputs(db), rows.loadProfile(db),
+    ]))
+    if (!loaded) return c.json(refused, 401)
+    const [cardio, sports, sleep, readinessInputs, profile] = loaded
+    return c.json(profileView({ cardio, sports, sleep, readinessInputs, profile }, date), 200)
+  })
+
+  app.openapi(weekViewRoute, async c => {
+    const { date, start } = c.req.valid('query')
+    const loaded = await loadedFor(c.req.header('authorization'), async db => {
+      const { weekAhead, weekView } = await db.catalogue()
+      const ahead = weekAhead(start, date)
+      const plans = ahead ? await rows.loadOpenPlans(db, ahead.from, ahead.to) : []
+      // Nothing left to do: no row but the plans is read.
+      const [read, aliases] = plans.length > 0
+        ? await Promise.all([loadReadRows(db, date), rows.loadExerciseAliases(db)])
+        : [{ weights: [], exerciseMuscles: [], muscleGroups: [] }, []]
+      return weekView({ ...read, plans, aliases }, start, date)
+    })
+    return loaded ? c.json(loaded, 200) : c.json(refused, 401)
   })
 
   app.openapi(adaptationsRoute, async c => {
