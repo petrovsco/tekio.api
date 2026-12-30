@@ -12,7 +12,7 @@ import { fmtAgo, fmtSets, QUALITY_SHORT, rampStep } from './words'
 
 /** Where the muscle stands. A client draws it: `untrained` and `gap` are the
  *  two that ask for work and read inverted. */
-export type MuscleStanding = 'untrained' | 'recovering' | 'over' | 'gap' | 'close'
+type MuscleStanding = 'untrained' | 'recovering' | 'over' | 'gap' | 'close'
 
 /** One of the sheet's two dimensions: a figure, what it is out of, a bar. */
 export interface MuscleDimension {

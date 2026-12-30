@@ -9,13 +9,6 @@ import type { WeekStartDay } from './types'
  *  first hours after midnight, and a log made then would land on the wrong day. */
 export const today = (): string => localDay(new Date())
 
-/** The calendar day `n` days before today, on the device's clock. */
-export const daysAgo = (n: number): string => {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return localDay(d)
-}
-
 /** The hour a night ends for "last night": before it, someone still up is in
  *  the night that wakes today, so the last finished night woke yesterday. */
 const NIGHT_ENDS_HOUR = 4

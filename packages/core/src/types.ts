@@ -26,7 +26,7 @@ export interface WeightEntry {
 /** The modality. `Custom` is conditioning with no modality among the four
  *  (EMOM, slam/jump circuits); its notes say what it was (roadmap 054).
  *  Derived from the list the pickers render, so the two cannot drift apart. */
-export type CardioType = typeof CARDIO_TYPES[number]
+type CardioType = typeof CARDIO_TYPES[number]
 
 /** How the session was run. Any modality can be done as intervals, so this is
  *  a second column, never a fifth type (roadmap 054). Absent = not stated. */
@@ -216,7 +216,7 @@ export interface ExposureBout {
   notes?: string
 }
 
-export interface MobilityExercise {
+interface MobilityExercise {
   name: string
   duration: number
   notes: string
