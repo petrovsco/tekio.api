@@ -15,7 +15,7 @@ const DATE = '2026-10-20'
 /** A Supabase that accepts `accepted` and answers every table with no rows,
  *  but a profile, and the menu's sections when `sections` holds them. Records
  *  each request's address and bearer token. */
-function fakeSupabase(accepted: string | null, sections: string[] = []) {
+function fakeSupabase(accepted: string | null, sections: string[] = [], muscles: string[] = []) {
   const calls: { url: string; auth: string | null; method: string }[] = []
   const fakeFetch: typeof fetch = async (input, init) => {
     const url = String(input)
@@ -31,6 +31,9 @@ function fakeSupabase(accepted: string | null, sections: string[] = []) {
     }
     if (url.includes('/user_section_config')) {
       return json(sections.map((key, i) => ({ section_key: key, show_in_menu: true, sort_order: i })))
+    }
+    if (url.includes('/muscle_groups')) {
+      return json(muscles.map(name => ({ id: name, name, body_region: 'upper', parent_id: null })))
     }
     return json([])
   }
@@ -122,7 +125,7 @@ describe('the API reads', () => {
     const doc = await (await get(api, '/api/openapi.json')).json()
     expect(Object.keys(doc.paths)).toEqual([
       ...['codes', 'codes/{id}', 'session', 'session/renew', 'account', 'account/sessions/{id}', 'account/sessions'].map(p => `/api/auth/v1/${p}`),
-      '/api/read/home', '/api/view/home', '/api/view/adaptations', '/api/view/readiness', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
+      '/api/read/home', '/api/view/home', '/api/view/adaptations', '/api/view/readiness', '/api/view/muscle', '/api/view/quality', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
       ...['cardio', 'sleep', 'bodyweight', 'donations', 'sauna', 'cold', 'sport', 'mobility'].flatMap(p => [`/api/${p}`, `/api/${p}/{id}`]),
       '/api/readiness/{date}/morning-hrv', '/api/readiness/{date}/check-in',
       '/api/plans/lifts', '/api/plans/lifts/{id}', '/api/plans/sessions', '/api/plans/sessions/{id}',
@@ -172,5 +175,29 @@ describe('The readiness sheet as it is printed (RFC 0118)', () => {
     expect(rest.some(c => c.url.includes('/sauna_sessions'))).toBe(true)
     expect(rest.some(c => c.url.includes('/training_sessions') || c.url.includes('/session_exercises'))).toBe(false)
     expect((await get(fakeSupabase(null).api, `/api/view/readiness?date=${DATE}`, LIVE)).status).toBe(401)
+  })
+})
+
+describe('The muscle and quality sheets as they are printed (RFC 0118)', () => {
+  it('serves one muscle by name, and says when there is no such muscle', async () => {
+    const path = (m: string) => `/api/view/muscle?date=${DATE}&muscle=${encodeURIComponent(m)}`
+    const { api } = fakeSupabase(LIVE, [], ['Upper Back / Traps'])
+    const res = await get(api, path('Upper Back / Traps'), LIVE)
+    expect(res.status).toBe(200)
+    const view = await res.json()
+    expect(view.muscle).toBe('Upper Back / Traps')
+    expect(view.verdict.standing).toBe('untrained')
+    expect((await get(api, path('Wings'), LIVE)).status).toBe(404)
+    expect((await get(api, `/api/view/muscle?date=${DATE}`, LIVE)).status).toBe(400)
+    expect((await get(fakeSupabase(null).api, path('Chest'), LIVE)).status).toBe(401)
+  })
+
+  it('serves a whole-body quality and refuses a muscle-linked one', async () => {
+    const { api } = fakeSupabase(LIVE)
+    const res = await get(api, `/api/view/quality?date=${DATE}&quality=vo2max`, LIVE)
+    expect(res.status).toBe(200)
+    expect((await res.json()).sub).toBe('Nothing on record has credited vo₂max yet.')
+    expect((await get(api, `/api/view/quality?date=${DATE}&quality=strength`, LIVE)).status).toBe(400)
+    expect((await get(fakeSupabase(null).api, `/api/view/quality?date=${DATE}&quality=vo2max`, LIVE)).status).toBe(401)
   })
 })
