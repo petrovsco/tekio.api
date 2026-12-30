@@ -8,6 +8,9 @@
       "path": "./packages/db"
     },
     {
+      "path": "./packages/signin"
+    },
+    {
       "path": "./packages/api"
     },
     {

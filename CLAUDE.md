@@ -247,6 +247,30 @@ core type it describes, so the build fails when the two disagree. `@tekio/client
 `packages/client/openapi.json` and `src/schema.ts`, both committed; a test fails when they
 no longer match the routes, so a route change is committed with the regenerated pair.
 
+### Our own sign-in (`packages/signin/`)
+
+`@tekio/signin` ([packages/signin/src/index.ts](packages/signin/src/index.ts)) is
+the sign-in that replaces Supabase Auth (`tekio.rfcs/rfcs/0119-own-sign-in.md`):
+an emailed code, and sessions looked up on every request so they end at once.
+Its routes are `/api/auth/v1/*`
+([packages/api/src/signIn.ts](packages/api/src/signIn.ts)). For every other route
+the same file turns a session into a token signed for that one request, valid for
+a minute, so the loaders and the database policies read the person as before.
+
+- **It is off unless `SIGN_IN` is `on`** for the Worker; off, its routes answer
+  503 and only Supabase tokens are taken. On, a missing or weak setting stops the
+  Worker from starting. It needs the secrets `SIGNIN_HMAC_KEYS`,
+  `SIGNIN_DATABASE_KEY` and `BREVO_API_KEY`, the settings `SIGNIN_ORIGINS` and
+  `SIGNIN_MAIL_FROM`, and a Hyperdrive binding `SIGNIN_DB` with **caching
+  disabled**: a cached lookup would keep an ended session alive.
+- **`SIGNIN_DATABASE_KEY` can sign a token for any user.** It is a Worker secret
+  and stands nowhere else.
+- **Only `SIGNED_OUT` signs an app out.** Any other failure is a 503.
+- **Its tests attack it** ([test/signin/attacks.test.ts](test/signin/attacks.test.ts))
+  on a real PostgreSQL: Docker is needed, or `SIGNIN_TEST_DATABASE_URL`. Without
+  either they are skipped with a warning, so never push a change to the sign-in
+  from a machine that skipped them.
+
 ### Data layer (`packages/db/`)
 
 The loaders, the row ↔ entry mappers and every write live in `@tekio/db`

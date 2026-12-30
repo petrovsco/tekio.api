@@ -121,6 +121,7 @@ describe('the API reads', () => {
     const { api } = fakeSupabase(LIVE)
     const doc = await (await get(api, '/api/openapi.json')).json()
     expect(Object.keys(doc.paths)).toEqual([
+      ...['codes', 'codes/{id}', 'session', 'session/renew', 'account', 'account/sessions/{id}', 'account/sessions'].map(p => `/api/auth/v1/${p}`),
       '/api/read/home', '/api/view/home', '/api/view/adaptations', '/api/view/readiness', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
       ...['cardio', 'sleep', 'bodyweight', 'donations', 'sauna', 'cold', 'sport', 'mobility'].flatMap(p => [`/api/${p}`, `/api/${p}/{id}`]),
       '/api/readiness/{date}/morning-hrv', '/api/readiness/{date}/check-in',

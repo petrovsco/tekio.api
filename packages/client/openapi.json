@@ -13,6 +13,86 @@
       }
     },
     "schemas": {
+      "SignInRefusal": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "description": "Why, for the app to put in its own words."
+          },
+          "triesLeft": {
+            "type": "integer"
+          },
+          "waitSeconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "error",
+          "code"
+        ]
+      },
+      "SessionKey": {
+        "type": "object",
+        "properties": {
+          "sessionKey": {
+            "type": "string",
+            "description": "An app’s session key. A browser gets it in a cookie instead."
+          }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "signedInAt": {
+                  "type": "string"
+                },
+                "lastSeenAt": {
+                  "type": "string"
+                },
+                "thisOne": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "place",
+                "signedInAt",
+                "lastSeenAt",
+                "thisOne"
+              ]
+            }
+          }
+        },
+        "required": [
+          "email",
+          "devices"
+        ]
+      },
       "HomeRead": {
         "type": "object",
         "properties": {
@@ -2784,6 +2864,499 @@
     "parameters": {}
   },
   "paths": {
+    "/api/auth/v1/codes": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Email a sign-in code. The answer is the same whether or not the address has an account.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 320
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "What the code is answered with."
+                    },
+                    "deviceKey": {
+                      "type": "string",
+                      "description": "For an app that sent none: its own key from now on, sent back as X-Device-Key."
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "EMAIL_NOT_VALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_CODES, with the seconds to wait.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "EMAIL_NOT_SENT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/codes/{id}": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Answer a code, on the device that asked for it. Opens the account the first time.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "8 digits; spaces and dashes do not matter."
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "WRONG_CODE, with the tries left.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CODE_ENDED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/session": {
+      "get": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Whether this device is signed in, and whether its key is due for renewal.",
+        "responses": {
+          "200": {
+            "description": "Signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string"
+                    },
+                    "renewalDue": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "userId",
+                    "renewalDue"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Sign this device out.",
+        "responses": {
+          "204": {
+            "description": "Signed out."
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/session/renew": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "A new session key, when one is due. The old one works until the new one is used; an app saves the new one first.",
+        "responses": {
+          "200": {
+            "description": "The new key, or nothing when it is not time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/account": {
+      "get": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "The account’s address and the devices signed in to it.",
+        "responses": {
+          "200": {
+            "description": "The account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/account/sessions/{id}": {
+      "delete": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Sign one other device out.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/account/sessions": {
+      "delete": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Sign every other device out.",
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/read/home": {
       "get": {
         "security": [
