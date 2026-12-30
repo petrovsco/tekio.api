@@ -121,7 +121,7 @@ describe('the API reads', () => {
     const { api } = fakeSupabase(LIVE)
     const doc = await (await get(api, '/api/openapi.json')).json()
     expect(Object.keys(doc.paths)).toEqual([
-      '/api/read/home', '/api/view/home', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
+      '/api/read/home', '/api/view/home', '/api/view/adaptations', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
       ...['cardio', 'sleep', 'bodyweight', 'donations', 'sauna', 'cold', 'sport', 'mobility'].flatMap(p => [`/api/${p}`, `/api/${p}/{id}`]),
       '/api/readiness/{date}/morning-hrv', '/api/readiness/{date}/check-in',
       '/api/plans/lifts', '/api/plans/lifts/{id}', '/api/plans/sessions', '/api/plans/sessions/{id}',
@@ -143,5 +143,18 @@ describe('Home as it is printed (RFCs 0096, 0118)', () => {
     expect(calls.some(c => c.url.includes('/bodyweight_logs'))).toBe(true)
     expect((await get(api, `/api/view/home?date=${DATE}`, LIVE)).status).toBe(400)
     expect((await get(fakeSupabase(null).api, `/api/view/home?date=${DATE}&lastNight=2026-10-19`, LIVE)).status).toBe(401)
+  })
+})
+
+describe('Adaptations as it is printed (RFC 0118)', () => {
+  it('serves all four maps and the spectrum in one answer', async () => {
+    const { api } = fakeSupabase(LIVE)
+    const res = await get(api, `/api/view/adaptations?date=${DATE}`, LIVE)
+    expect(res.status).toBe(200)
+    const view = await res.json()
+    expect(view.title).toBe('Nothing to read yet.')
+    expect(Object.keys(view.maps)).toEqual(['power', 'strength', 'hypertrophy', 'muscular_endurance'])
+    expect(view.spectrum.map((b: { key: string }) => b.key)).toEqual(['anaerobic_capacity', 'vo2max', 'endurance'])
+    expect((await get(fakeSupabase(null).api, `/api/view/adaptations?date=${DATE}`, LIVE)).status).toBe(401)
   })
 })

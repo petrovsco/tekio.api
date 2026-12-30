@@ -921,6 +921,204 @@
           "accent"
         ]
       },
+      "AdaptationsView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "windowDays": {
+            "type": "integer"
+          },
+          "zeroData": {
+            "type": "boolean"
+          },
+          "counts": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          },
+          "maps": {
+            "type": "object",
+            "properties": {
+              "power": {
+                "$ref": "#/components/schemas/QualityMap"
+              },
+              "strength": {
+                "$ref": "#/components/schemas/QualityMap"
+              },
+              "hypertrophy": {
+                "$ref": "#/components/schemas/QualityMap"
+              },
+              "muscular_endurance": {
+                "$ref": "#/components/schemas/QualityMap"
+              }
+            },
+            "required": [
+              "power",
+              "strength",
+              "hypertrophy",
+              "muscular_endurance"
+            ],
+            "description": "One map per muscle-linked quality, so switching between them asks nothing more."
+          },
+          "spectrum": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpectrumBand"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "windowDays",
+          "zeroData",
+          "counts",
+          "title",
+          "sub",
+          "maps",
+          "spectrum"
+        ]
+      },
+      "QualityMap": {
+        "type": "object",
+        "properties": {
+          "shapeLine": {
+            "type": "string"
+          },
+          "muscles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MuscleState"
+            }
+          },
+          "zones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZoneFill"
+            }
+          },
+          "callouts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapCallout"
+            }
+          },
+          "list": {
+            "type": "object",
+            "properties": {
+              "sub": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MuscleListRow"
+                }
+              }
+            },
+            "required": [
+              "sub",
+              "target",
+              "rows"
+            ]
+          }
+        },
+        "required": [
+          "shapeLine",
+          "muscles",
+          "zones",
+          "callouts",
+          "list"
+        ]
+      },
+      "MuscleListRow": {
+        "type": "object",
+        "properties": {
+          "muscle": {
+            "type": "string"
+          },
+          "step": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "0 to 3 on the stimulus ramp."
+          },
+          "value": {
+            "type": "string",
+            "description": "Sets in the window, as printed."
+          },
+          "note": {
+            "type": "string",
+            "description": "\"recovering\", \"never\", \"today\" or \"4 d ago\"."
+          },
+          "never": {
+            "type": "boolean",
+            "description": "Never trained: the note is printed in the accent."
+          }
+        },
+        "required": [
+          "muscle",
+          "step",
+          "value",
+          "note",
+          "never"
+        ]
+      },
+      "SpectrumBand": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "anaerobic_capacity",
+              "vo2max",
+              "endurance"
+            ]
+          },
+          "step": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 3,
+            "description": "0 to 3 on the stimulus ramp; null before anything is logged."
+          },
+          "edge": {
+            "type": "string",
+            "enum": [
+              "blank",
+              "accent",
+              "none"
+            ]
+          },
+          "sub": {
+            "type": "string"
+          },
+          "threshold": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Endurance only: the sessions at threshold, as printed."
+          }
+        },
+        "required": [
+          "key",
+          "step",
+          "edge",
+          "sub",
+          "threshold"
+        ]
+      },
       "AdaptationsRead": {
         "type": "object",
         "properties": {
@@ -2485,6 +2683,63 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HomeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/adaptations": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getAdaptationsView",
+        "summary": "Adaptations as it is printed: the header, a body map for each muscle-linked quality, and the effort spectrum.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Adaptations view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdaptationsView"
                 }
               }
             }

@@ -112,15 +112,42 @@ export function muscleQualityStates(
   overrides?: Record<string, Adaptation>,
   date: string = today(),
 ): MuscleState[] {
+  return muscleQualityStatesFor(weights, exerciseMuscles, muscleGroups, { [quality]: shape }, overrides, date)[quality]!
+}
+
+/**
+ * The same states for several qualities at once (RFC 0118): the window's
+ * stimulus, the last dosed dates and each entry's qualities are worked out once
+ * and shared, since only the quality filter differs. Adaptations prints all
+ * four maps in one answer, on a server with a few milliseconds per request.
+ */
+export function muscleQualityStatesFor(
+  weights: WeightEntry[],
+  exerciseMuscles: ExerciseMuscleLink[],
+  muscleGroups: MuscleGroup[],
+  shapes: Partial<Record<MuscleQuality, TargetShape>>,
+  overrides?: Record<string, Adaptation>,
+  date: string = today(),
+): Partial<Record<MuscleQuality, MuscleState[]>> {
   const stimulus = muscleStimulus(weights, exerciseMuscles, muscleWindow(date), overrides)
-  const feedsQuality = (w: WeightEntry) => {
-    const override = resolveExerciseAdaptation(w.exercise, overrides)
-    return w.sets.some(s => classifyWeightSet(s, override).includes(quality))
+  const qualitiesOf = new Map<WeightEntry, Set<Adaptation>>()
+  const feeds = (w: WeightEntry, quality: MuscleQuality) => {
+    let set = qualitiesOf.get(w)
+    if (!set) {
+      const override = resolveExerciseAdaptation(w.exercise, overrides)
+      set = new Set(w.sets.flatMap(s => classifyWeightSet(s, override)))
+      qualitiesOf.set(w, set)
+    }
+    return set.has(quality)
   }
   const dosed = lastDosedDates(weights, exerciseMuscles, date)
-  const lastOfQuality = lastStimulusDates(weights, exerciseMuscles, date, feedsQuality)
-  const target = windowMuscleTarget(shape.weekly)
-  return buildMuscleStates(muscleGroups, perMuscleVolume(stimulus, quality, shape.unit), lastOfQuality, dosed, target, date)
+  const out: Partial<Record<MuscleQuality, MuscleState[]>> = {}
+  for (const [quality, shape] of Object.entries(shapes) as [MuscleQuality, TargetShape][]) {
+    const lastOfQuality = lastStimulusDates(weights, exerciseMuscles, date, w => feeds(w, quality))
+    const target = windowMuscleTarget(shape.weekly)
+    out[quality] = buildMuscleStates(muscleGroups, perMuscleVolume(stimulus, quality, shape.unit), lastOfQuality, dosed, target, date)
+  }
+  return out
 }
 
 /**

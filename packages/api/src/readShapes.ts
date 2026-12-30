@@ -9,6 +9,7 @@ import {
   type MuscleState, type QualityState, type SystemicReadiness, type DonationStatus, type FusedVerdict,
   type ReadinessTrend, type TargetShape, type HomeRead, type AdaptationsRead, type ReadinessRead,
   type Gauge, type HomeView, type GateColumn, type MapCallout, type QualityTile, type FoldTile, type ZoneFill,
+  type AdaptationsView, type QualityMap, type MuscleListRow, type SpectrumBand,
 } from '@tekio/core'
 
 export const ADAPTATIONS = [
@@ -218,3 +219,42 @@ export const HomeViewBody: z.ZodType<HomeView> = z.object({
   wholeBody: z.array(QualityTileShape),
   folds: z.array(FoldTileShape),
 }).openapi('HomeView')
+
+const Step = z.number().int().min(0).max(3) as unknown as z.ZodType<0 | 1 | 2 | 3>
+
+const MuscleListRowShape: z.ZodType<MuscleListRow> = z.object({
+  muscle: z.string(),
+  step: Step.openapi({ description: '0 to 3 on the stimulus ramp.' }),
+  value: z.string().openapi({ description: 'Sets in the window, as printed.' }),
+  note: z.string().openapi({ description: '"recovering", "never", "today" or "4 d ago".' }),
+  never: z.boolean().openapi({ description: 'Never trained: the note is printed in the accent.' }),
+}).openapi('MuscleListRow')
+
+const QualityMapShape: z.ZodType<QualityMap> = z.object({
+  shapeLine: z.string(),
+  muscles: z.array(MuscleStateShape),
+  zones: z.array(ZoneFillShape),
+  callouts: z.array(MapCalloutShape),
+  list: z.object({ sub: z.string(), target: z.string(), rows: z.array(MuscleListRowShape) }),
+}).openapi('QualityMap')
+
+const SpectrumBandShape: z.ZodType<SpectrumBand> = z.object({
+  key: z.enum(['anaerobic_capacity', 'vo2max', 'endurance']),
+  step: Step.nullable().openapi({ description: '0 to 3 on the stimulus ramp; null before anything is logged.' }),
+  edge: z.enum(['blank', 'accent', 'none']),
+  sub: z.string(),
+  threshold: z.string().nullable().openapi({ description: 'Endurance only: the sessions at threshold, as printed.' }),
+}).openapi('SpectrumBand')
+
+export const AdaptationsViewBody: z.ZodType<AdaptationsView> = z.object({
+  date: z.string(),
+  windowDays: z.number().int(),
+  zeroData: z.boolean(),
+  counts: z.string(),
+  title: z.string(),
+  sub: z.string(),
+  maps: z.object({
+    power: QualityMapShape, strength: QualityMapShape, hypertrophy: QualityMapShape, muscular_endurance: QualityMapShape,
+  }).openapi({ description: 'One map per muscle-linked quality, so switching between them asks nothing more.' }),
+  spectrum: z.array(SpectrumBandShape),
+}).openapi('AdaptationsView')

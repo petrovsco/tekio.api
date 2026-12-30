@@ -4,7 +4,7 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import { MUSCLE_QUALITIES } from '@tekio/core'
 import { DateQuery, json, failures } from './schemas'
-import { HomeBody, AdaptationsBody, ReadinessBody, HomeViewBody } from './readShapes'
+import { HomeBody, AdaptationsBody, ReadinessBody, HomeViewBody, AdaptationsViewBody } from './readShapes'
 
 export const homeRoute = createRoute({
   method: 'get', path: '/read/home', security: [{ bearer: [] }],
@@ -45,4 +45,11 @@ export const homeViewRoute = createRoute({
     }),
   },
   responses: { 200: json('The Home view.', HomeViewBody), ...failures },
+})
+
+export const adaptationsViewRoute = createRoute({
+  method: 'get', path: '/view/adaptations', security: [{ bearer: [] }], operationId: 'getAdaptationsView',
+  summary: 'Adaptations as it is printed: the header, a body map for each muscle-linked quality, and the effort spectrum.',
+  request: { query: z.object({ date: DateQuery }) },
+  responses: { 200: json('The Adaptations view.', AdaptationsViewBody), ...failures },
 })
