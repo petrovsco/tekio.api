@@ -181,6 +181,7 @@ const MapCalloutShape: z.ZodType<MapCallout> = z.object({
 const QualityTileShape: z.ZodType<QualityTile> = z.object({
   key: z.enum(['vo2max', 'anaerobic_capacity', 'endurance']),
   name: z.string(),
+  label: z.string().openapi({ description: 'What the square counts, for a screen reader.' }),
   note: z.string(),
   // Described as a whole number from 0 to 3, which the core's type spells out
   // as a union: a generated Kotlin client cannot take an enum of numbers.
@@ -213,6 +214,10 @@ export const HomeViewBody: z.ZodType<HomeView> = z.object({
   }),
   banner: z.string().nullable(),
   map: z.object({ muscles: z.array(MuscleStateShape), zones: z.array(ZoneFillShape), callouts: z.array(MapCalloutShape) }),
+  plan: z.object({
+    reached: z.array(z.string()).openapi({ description: 'The muscles to outline on the map.' }),
+    line: z.string(),
+  }).nullable().openapi({ description: 'The day’s plan still to log; null with none. A layer: the rest of the view is logged work only.' }),
   qualities: z.object({
     untouched: z.string().nullable().openapi({ description: 'The untouched names, printed in the accent.' }),
     short: z.string().nullable(),

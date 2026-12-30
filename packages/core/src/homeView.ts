@@ -11,6 +11,7 @@ import {
 import { RECOVER_DAYS, DONATION_SUPPRESSION, MUSCLE_WINDOW_DAYS } from './constants/reads'
 import type { HomeRead, ReadRows } from './reads'
 import type { BodyweightEntry } from './types'
+import type { PlanPreview } from './catalogue/planPreview'
 import { daysBetween } from './utils'
 import { MAPPED_MUSCLES, zoneFills, type ZoneFill } from './bodyMap'
 import { coverageLine, coverageParts, fmtAgo, fmtSets, joinNames, METHOD_LABEL, muscleShort, rampStep } from './words'
@@ -50,6 +51,8 @@ export interface MapCallout {
 export interface QualityTile {
   key: 'vo2max' | 'anaerobic_capacity' | 'endurance'
   name: string
+  /** What the square counts, for a screen reader: "ENDURANCE minutes, last 14 days". */
+  label: string
   note: string
   /** 0–3 on the stimulus ramp; null = white. */
   step: 0 | 1 | 2 | 3 | null
@@ -98,6 +101,10 @@ export interface HomeView {
     zones: ZoneFill[]
     callouts: MapCallout[]
   }
+  /** The day's plan still to log, null with none: the muscles it would reach,
+   *  outlined on the map, and one line. A layer over the map and never part of
+   *  it: the fill, the callouts and the verdict stay logged work (RFC 0098). */
+  plan: { reached: string[]; line: string } | null
   /** The seven qualities by name: the untouched half (in the accent), the
    *  short half, or the one line when neither applies. */
   qualities: { untouched: string | null; short: string | null; line: string | null }
@@ -190,13 +197,24 @@ export function mapCallouts(gaps: MuscleState[], unit = 'sets'): MapCallout[] {
   }))
 }
 
+/** Which gaps the day's plan closes, and what is still missing after it. */
+function planLine(plan: PlanPreview, gaps: MuscleState[]): string {
+  const closes = gaps.filter(g => plan.reached.has(g.name)).map(g => shortLower(g.name))
+  const left = plan.gapsAfter.slice(0, 3).map(g => shortLower(g.name))
+  const after = left.length ? `After it: ${joinNames(left)} still missing.` : 'After it, no muscle gap is left.'
+  return `Today's plan reaches ${closes.length ? joinNames(closes) : 'no gap'}. ${after}`
+}
+
 /**
  * Everything Home prints for the read's day, from the read and the rows it
  * came from. `lastNight` is the wake date the person's own clock calls last
  * night (it turns over at 04:00, `lastNightDate`), which a server cannot know;
- * `bodyweight` is the latest weigh-in, or null.
+ * `bodyweight` is the latest weigh-in, or null; `plan` is the day's open plan
+ * as `planPreview` (`@tekio/core/catalogue`) reads it, or null with none.
  */
-export function homeView(read: HomeRead, rows: ReadRows, lastNight: string, bodyweight: BodyweightEntry | null): HomeView {
+export function homeView(
+  read: HomeRead, rows: ReadRows, lastNight: string, bodyweight: BodyweightEntry | null, plan: PlanPreview | null,
+): HomeView {
   const { date, muscles: states, gaps, qualities, readiness: sys, donation: don, coverage, verdict } = read
   const gated = verdict.mode === 'hold'
   const zeroData = rows.weights.length === 0 && rows.cardio.length === 0 && rows.sports.length === 0
@@ -269,10 +287,11 @@ export function homeView(read: HomeRead, rows: ReadRows, lastNight: string, body
     { key: 'vo2max', name: 'VO₂MAX' },
     { key: 'anaerobic_capacity', name: 'ANAEROBIC' },
     { key: 'endurance', name: 'ENDURANCE' },
-  ] as const).map((meta): QualityTile => {
-    const q = qualities.find(s => s.key === meta.key)
+  ] as const).map(({ key, name }): QualityTile => {
+    const q = qualities.find(s => s.key === key)
+    const c = coverage[key]
+    const meta = { key, name, label: `${name} ${c.unit}, last ${MUSCLE_WINDOW_DAYS} days` }
     if (zeroData || !q) return { ...meta, note: '—', step: null, edge: 'blank' }
-    const c = coverage[meta.key]
     const note = fmtAgo(q.daysSince)
     const state = coverageState(c)
     if (state === 'untouched') return { ...meta, note, step: null, edge: 'accent' }
@@ -318,6 +337,7 @@ export function homeView(read: HomeRead, rows: ReadRows, lastNight: string, body
     },
     banner,
     map: { muscles: states, zones: zoneFills(states, zeroData), callouts: zeroData ? [] : mapCallouts(gaps) },
+    plan: plan && { reached: [...plan.reached], line: planLine(plan, gaps) },
     qualities: zeroData
       ? { untouched: null, short: null, line: 'All seven qualities — no data yet.' }
       : missing.untouched || missing.short

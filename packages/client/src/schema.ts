@@ -3473,6 +3473,12 @@ export interface components {
                 zones: components["schemas"]["ZoneFill"][];
                 callouts: components["schemas"]["MapCallout"][];
             };
+            /** @description The day’s plan still to log; null with none. A layer: the rest of the view is logged work only. */
+            plan: {
+                /** @description The muscles to outline on the map. */
+                reached: string[];
+                line: string;
+            } | null;
             qualities: {
                 /** @description The untouched names, printed in the accent. */
                 untouched: string | null;
@@ -3527,6 +3533,8 @@ export interface components {
             /** @enum {string} */
             key: "vo2max" | "anaerobic_capacity" | "endurance";
             name: string;
+            /** @description What the square counts, for a screen reader. */
+            label: string;
             note: string;
             /** @description 0 to 3 on the stimulus ramp; null is white. */
             step: number | null;

@@ -214,7 +214,7 @@ settings, the plans' patches) live in `@tekio/core`'s `shapes.ts`, so a client n
 `date`, the person's own day (a server cannot know it); the views, which say what a client
 prints of a read so no client computes one (`tekio.rfcs/rfcs/0118-views-from-the-api.md`), so far
 `GET /api/view/home?date&lastNight` (`homeView` in `@tekio/core`, the body map's zones in
-`bodyMap.json`) `GET /api/view/adaptations?date` (`adaptationsView`, all four
+`bodyMap.json`, the day's plan as a layer from `planPreview` in `@tekio/core/catalogue`), `GET /api/view/adaptations?date` (`adaptationsView`, all four
 muscle-linked maps in one answer), `GET /api/view/readiness?date` (`readinessView`, the
 readiness sheet, loading only the rows it reads), and Home's two drill-in sheets,
 `GET /api/view/muscle?date&muscle` (`muscleView`) and `GET /api/view/quality?date&quality`

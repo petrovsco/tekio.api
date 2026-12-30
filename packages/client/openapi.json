@@ -660,6 +660,29 @@
               "callouts"
             ]
           },
+          "plan": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "reached": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The muscles to outline on the map."
+              },
+              "line": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "reached",
+              "line"
+            ],
+            "description": "The day’s plan still to log; null with none. A layer: the rest of the view is logged work only."
+          },
           "qualities": {
             "type": "object",
             "properties": {
@@ -712,6 +735,7 @@
           "readiness",
           "banner",
           "map",
+          "plan",
           "qualities",
           "wholeBody",
           "folds"
@@ -860,6 +884,10 @@
           "name": {
             "type": "string"
           },
+          "label": {
+            "type": "string",
+            "description": "What the square counts, for a screen reader."
+          },
           "note": {
             "type": "string"
           },
@@ -885,6 +913,7 @@
         "required": [
           "key",
           "name",
+          "label",
           "note",
           "step",
           "edge"
