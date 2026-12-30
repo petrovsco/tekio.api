@@ -1119,6 +1119,264 @@
           "threshold"
         ]
       },
+      "ReadinessView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "opensOn": {
+            "type": "string",
+            "enum": [
+              "read",
+              "morning_hrv",
+              "check_in"
+            ],
+            "description": "The step the sheet opens on: today's typed reading when that is what is missing."
+          },
+          "reading": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "band": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "gauge": {
+                "$ref": "#/components/schemas/Gauge"
+              },
+              "labels": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "low": {
+                    "type": "string"
+                  },
+                  "high": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "low",
+                  "high"
+                ]
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "source": {
+                "type": "string"
+              },
+              "fellBack": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "band",
+              "from",
+              "gauge",
+              "labels",
+              "lines",
+              "source",
+              "fellBack"
+            ]
+          },
+          "missing": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why there is no reading, when there is none."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "trend": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ReadinessTrend"
+              },
+              "words": {
+                "$ref": "#/components/schemas/TrendWords"
+              }
+            },
+            "required": [
+              "data",
+              "words"
+            ]
+          },
+          "footnote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "log": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadinessLogRow"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "opensOn",
+          "reading",
+          "missing",
+          "notes",
+          "trend",
+          "footnote",
+          "log"
+        ]
+      },
+      "ReadinessTrend": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "single": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "read": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "printed": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "date",
+                "single",
+                "read",
+                "printed"
+              ]
+            }
+          },
+          "normal": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "low": {
+                "type": "number"
+              },
+              "high": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "low",
+              "high"
+            ]
+          },
+          "full": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "days",
+          "normal",
+          "full"
+        ]
+      },
+      "TrendWords": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "span": {
+            "type": "string"
+          },
+          "singleName": {
+            "type": "string"
+          },
+          "lineName": {
+            "type": "string"
+          },
+          "bandName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "dots": {
+            "type": "boolean",
+            "description": "HRV: a line over grey dots. Check-in: ink dots, nothing joining them."
+          }
+        },
+        "required": [
+          "title",
+          "span",
+          "singleName",
+          "lineName",
+          "bandName",
+          "unit",
+          "dots"
+        ]
+      },
+      "ReadinessLogRow": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "morning_hrv",
+              "check_in",
+              "sauna",
+              "cold",
+              "sleep"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "meta": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "label",
+          "meta"
+        ]
+      },
       "AdaptationsRead": {
         "type": "object",
         "properties": {
@@ -1237,7 +1495,17 @@
             "$ref": "#/components/schemas/Verdict"
           },
           "trend": {
-            "$ref": "#/components/schemas/ReadinessTrend"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReadinessTrend"
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            ]
           }
         },
         "required": [
@@ -1246,75 +1514,6 @@
           "donation",
           "verdict",
           "trend"
-        ]
-      },
-      "ReadinessTrend": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "days": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "date": {
-                  "type": "string"
-                },
-                "single": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
-                },
-                "read": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
-                },
-                "printed": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "date",
-                "single",
-                "read",
-                "printed"
-              ]
-            }
-          },
-          "normal": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "low": {
-                "type": "number"
-              },
-              "high": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "low",
-              "high"
-            ]
-          },
-          "full": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "days",
-          "normal",
-          "full"
         ]
       },
       "StartRows": {
@@ -2740,6 +2939,63 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AdaptationsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/readiness": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getReadinessView",
+        "summary": "The readiness sheet as it is printed: the reading on the person’s normal, the chart and what can be logged.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The readiness view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessView"
                 }
               }
             }

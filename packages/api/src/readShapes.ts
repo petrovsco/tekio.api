@@ -10,6 +10,7 @@ import {
   type ReadinessTrend, type TargetShape, type HomeRead, type AdaptationsRead, type ReadinessRead,
   type Gauge, type HomeView, type GateColumn, type MapCallout, type QualityTile, type FoldTile, type ZoneFill,
   type AdaptationsView, type QualityMap, type MuscleListRow, type SpectrumBand,
+  type ReadinessView, type ReadinessLogRow, type TrendWords,
 } from '@tekio/core'
 
 export const ADAPTATIONS = [
@@ -258,3 +259,38 @@ export const AdaptationsViewBody: z.ZodType<AdaptationsView> = z.object({
   }).openapi({ description: 'One map per muscle-linked quality, so switching between them asks nothing more.' }),
   spectrum: z.array(SpectrumBandShape),
 }).openapi('AdaptationsView')
+
+const TrendWordsShape: z.ZodType<TrendWords> = z.object({
+  title: z.string(),
+  span: z.string(),
+  singleName: z.string(),
+  lineName: z.string(),
+  bandName: z.string(),
+  unit: z.string(),
+  dots: z.boolean().openapi({ description: 'HRV: a line over grey dots. Check-in: ink dots, nothing joining them.' }),
+}).openapi('TrendWords')
+
+const ReadinessLogRowShape: z.ZodType<ReadinessLogRow> = z.object({
+  step: z.enum(['morning_hrv', 'check_in', 'sauna', 'cold', 'sleep']),
+  label: z.string(),
+  meta: z.string(),
+}).openapi('ReadinessLogRow')
+
+export const ReadinessViewBody: z.ZodType<ReadinessView> = z.object({
+  date: z.string(),
+  opensOn: z.enum(['read', 'morning_hrv', 'check_in']).openapi({ description: "The step the sheet opens on: today's typed reading when that is what is missing." }),
+  reading: z.object({
+    band: z.string(),
+    from: z.string(),
+    gauge: GaugeShape,
+    labels: z.object({ value: z.string(), low: z.string(), high: z.string() }),
+    lines: z.array(z.string()),
+    source: z.string(),
+    fellBack: z.string().nullable(),
+  }).nullable(),
+  missing: z.string().nullable().openapi({ description: 'Why there is no reading, when there is none.' }),
+  notes: z.array(z.string()),
+  trend: z.object({ data: TrendShape, words: TrendWordsShape }).nullable(),
+  footnote: z.string().nullable(),
+  log: z.array(ReadinessLogRowShape),
+}).openapi('ReadinessView')

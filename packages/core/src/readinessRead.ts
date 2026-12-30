@@ -18,7 +18,10 @@ export interface ReadinessRead {
 
 /** The readiness sheet: today's reading, the verdict it gives, and the days
  *  behind it. */
-export function readinessRead(rows: ReadRows, date: string): ReadinessRead {
+export function readinessRead(
+  rows: Pick<ReadRows, 'sleep' | 'readinessInputs' | 'readinessMethod' | 'donations'>,
+  date: string,
+): ReadinessRead {
   const readiness = systemicReadiness(rows.sleep, date, rows.readinessInputs, rows.readinessMethod)
   const donation = donationStatus(rows.donations, date)
   const method = readiness.method ?? readiness.chosen
