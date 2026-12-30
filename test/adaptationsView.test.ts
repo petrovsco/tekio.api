@@ -61,6 +61,19 @@ describe('Adaptations prints one view on every client', () => {
     expect(v.spectrum.find(b => b.key !== 'endurance' && b.threshold !== null)).toBeUndefined()
   })
 
+  it('says how to train each of the seven, logged work or none', () => {
+    const { howTo } = adaptationsView({ ...rows, weights: [], cardio: [] }, DATE)
+    expect(howTo).toEqual(adaptationsView(rows, DATE).howTo)
+    expect(Object.keys(howTo.qualities)).toHaveLength(7)
+    for (const q of Object.values(howTo.qualities)) {
+      expect(q.rows.map(r => r.label)).toEqual(['Load', 'Reps', 'Sets', 'Rest', 'Effort'])
+      expect(q.rows.every(r => r.value !== '')).toBe(true)
+    }
+    // Only power needs saying that the map leaves heavy strength sets out of it.
+    expect(Object.entries(howTo.qualities).filter(([, q]) => q.note !== null).map(([k]) => k)).toEqual(['power'])
+    expect(howTo.principle).toContain('quality-driven')
+  })
+
   it('with nothing logged it says so and draws nothing', () => {
     const v = adaptationsView({ ...rows, weights: [], cardio: [] }, DATE)
     expect(v.title).toBe('Nothing to read yet.')

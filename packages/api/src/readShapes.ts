@@ -9,7 +9,7 @@ import {
   type MuscleState, type QualityState, type SystemicReadiness, type DonationStatus, type FusedVerdict,
   type ReadinessTrend, type TargetShape, type HomeRead, type AdaptationsRead, type ReadinessRead,
   type Gauge, type HomeView, type GateColumn, type MapCallout, type QualityTile, type FoldTile, type ZoneFill,
-  type AdaptationsView, type QualityMap, type MuscleListRow, type SpectrumBand,
+  type AdaptationsView, type QualityMap, type MuscleListRow, type HowToTrain, type SpectrumBand,
   type ReadinessView, type ReadinessLogRow, type TrendWords,
   type MuscleView, type MuscleDimension, type MuscleWeek, type QualityMixItem, type QualityView, type QualitySessionRow,
   type CardioView, type CardioSessionRow, type CardioProgressView, type CardioFrame, type CardioPoint,
@@ -31,6 +31,7 @@ const Range = z.object({ low: z.number(), high: z.number() })
 const GaugeShape: z.ZodType<Gauge> = z.object({
   side: z.enum(['below', 'inside', 'above']),
   at: z.number().openapi({ description: "The dot's place along the track, 0 to 1." }),
+  normal: z.object({ from: z.number(), to: z.number() }).openapi({ description: "Where the person's normal lies on the same track." }),
 }).openapi('Gauge')
 
 const MuscleStateShape: z.ZodType<MuscleState> = z.object({
@@ -204,6 +205,7 @@ const FoldTileShape: z.ZodType<FoldTile> = z.object({
   value: z.string(),
   note: z.string(),
   accent: z.boolean(),
+  logNote: z.string().nullable().openapi({ description: 'Said where the entry is logged: what it does to the reads.' }),
 }).openapi('FoldTile')
 
 export const HomeViewBody: z.ZodType<HomeView> = z.object({
@@ -264,6 +266,14 @@ const SpectrumBandShape: z.ZodType<SpectrumBand> = z.object({
   threshold: z.string().nullable().openapi({ description: 'Endurance only: the sessions at threshold, as printed.' }),
 }).openapi('SpectrumBand')
 
+const HowToTrainShape: z.ZodType<HowToTrain> = z.object({
+  title: z.string(),
+  summary: z.string(),
+  rows: z.array(z.object({ label: z.string(), value: z.string() })).openapi({ description: 'Load, reps, sets, rest and effort.' }),
+  cue: z.string(),
+  note: z.string().nullable().openapi({ description: 'What the map does not show about it.' }),
+}).openapi('HowToTrain')
+
 export const AdaptationsViewBody: z.ZodType<AdaptationsView> = z.object({
   date: z.string(),
   windowDays: z.number().int(),
@@ -275,6 +285,14 @@ export const AdaptationsViewBody: z.ZodType<AdaptationsView> = z.object({
     power: QualityMapShape, strength: QualityMapShape, hypertrophy: QualityMapShape, muscular_endurance: QualityMapShape,
   }).openapi({ description: 'One map per muscle-linked quality, so switching between them asks nothing more.' }),
   spectrum: z.array(SpectrumBandShape),
+  howTo: z.object({
+    qualities: z.object({
+      power: HowToTrainShape, strength: HowToTrainShape, hypertrophy: HowToTrainShape, muscular_endurance: HowToTrainShape,
+      anaerobic_capacity: HowToTrainShape, vo2max: HowToTrainShape, endurance: HowToTrainShape,
+    }),
+    principle: z.string(),
+    credit: z.string(),
+  }).openapi({ description: 'How to train each adaptation: fixed copy, the same on every day.' }),
 }).openapi('AdaptationsView')
 
 const TrendWordsShape: z.ZodType<TrendWords> = z.object({
@@ -395,6 +413,8 @@ export const CardioViewBody: z.ZodType<CardioView> = z.object({
   sessions: z.array(CardioSessionRowShape).openapi({ description: 'Cardio and sport together, newest first.' }),
   names: z.object({ cardio: z.array(z.string()), sport: z.array(z.string()), all: z.array(z.string()) })
     .openapi({ description: 'The names a list can be narrowed to, for each lens.' }),
+  typedHrNote: z.string().nullable()
+    .openapi({ description: 'Said beside a typed average heart rate while nothing can read it. An intervals session’s is never read, so say nothing there.' }),
 }).openapi('CardioView')
 
 const CardioPointShape: z.ZodType<CardioPoint> = z.object({

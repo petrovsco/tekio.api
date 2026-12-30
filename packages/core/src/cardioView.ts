@@ -60,6 +60,9 @@ export interface CardioView {
   sessions: CardioSessionRow[]
   /** The names a list can be narrowed to, for each lens. */
   names: Record<CardioLens, string[]>
+  /** Said beside a typed average heart rate while nothing can read it: the
+   *  person has neither a max heart rate nor a birth date. */
+  typedHrNote: string | null
 }
 
 /** Garmin's Training-Effect label ("VO2MAX", "AEROBIC_BASE") as text. */
@@ -133,6 +136,9 @@ export function cardioView(
       .map(s => (s.kind === 'cardio' ? cardioRow(s.entry, rows.hrMax, date) : sportRow(s.entry, date))),
     // Swimming is a cardio type and a sport; one name covers both rows.
     names: { cardio: [...CARDIO_TYPES], sport: sports, all: [...new Set<string>([...CARDIO_TYPES, ...sports])] },
+    typedHrNote: rows.hrMax == null
+      ? 'Not read yet — add your birth date in Profile to read it against your max heart rate.'
+      : null,
   }
 }
 
