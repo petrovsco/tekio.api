@@ -115,14 +115,21 @@ export function createApi(config: ApiConfig) {
     return rows ? c.json(homeRead(rows, date), 200) : c.json(refused, 401)
   })
 
-  // The latest weigh-in loads beside the rows: Home's weight tile reads it.
+  // The latest weigh-in loads beside the rows, for the weight tile, and the
+  // day's open plans with the names they may be written under, for the plan's
+  // layer. That layer needs the lift catalogue, so only a planned day loads it.
   app.openapi(homeViewRoute, async c => {
     const { date, lastNight } = c.req.valid('query')
-    const loaded = await loadedFor(c.req.header('authorization'), db =>
-      Promise.all([loadReadRows(db, date), rows.loadBodyweight(db)]))
-    if (!loaded) return c.json(refused, 401)
-    const [read, bodyweight] = loaded
-    return c.json(homeView(homeRead(read, date), read, lastNight, bodyweight[0] ?? null), 200)
+    const loaded = await loadedFor(c.req.header('authorization'), async db => {
+      const [read, bodyweight, plans, aliases] = await Promise.all([
+        loadReadRows(db, date), rows.loadBodyweight(db), rows.loadOpenPlans(db, date), rows.loadExerciseAliases(db),
+      ])
+      const plan = plans.length > 0
+        ? (await db.catalogue()).planPreview({ ...read, plans, aliases, date })
+        : null
+      return homeView(homeRead(read, date), read, lastNight, bodyweight[0] ?? null, plan)
+    })
+    return loaded ? c.json(loaded, 200) : c.json(refused, 401)
   })
 
   app.openapi(adaptationsViewRoute, async c => {

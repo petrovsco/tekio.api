@@ -4,3 +4,4 @@
 // this lazily and keeps it off the first paint (RFC 0094 step 2d).
 export * from './movementPatterns'
 export * from './exerciseCatalogue'
+export * from './planPreview'

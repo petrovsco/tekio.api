@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { homeRead, homeView, mapCallouts, zoneFills, BODY_MAP, MAPPED_MUSCLES, muscleShort, type ReadRows } from '@tekio/core'
+import { homeRead, homeView, mapCallouts, zoneFills, BODY_MAP, MAPPED_MUSCLES, muscleShort, type PlannedExercise, type ReadRows } from '@tekio/core'
+import { planPreview, type PlanPreview } from '@tekio/core/catalogue'
 
 // RFC 0096: what Home prints, written once for every client. Every figure
 // below is invented for the test; none is anyone's reading.
@@ -29,8 +30,9 @@ const rows: ReadRows = {
   readinessMethod: null,
 }
 
-const view = (r: ReadRows, bodyweight = null as { id: string; date: string; weight: number } | null) =>
-  homeView(homeRead(r, DATE), r, '2026-10-19', bodyweight)
+const view = (
+  r: ReadRows, bodyweight = null as { id: string; date: string; weight: number } | null, plan: PlanPreview | null = null,
+) => homeView(homeRead(r, DATE), r, '2026-10-19', bodyweight, plan)
 
 describe('Home prints one view on every client', () => {
   it('with nothing logged it says so, and points at nothing', () => {
@@ -86,5 +88,44 @@ describe('each zone of the map arrives already filled', () => {
     expect(fills.find(f => f.muscle === child.muscle)).toEqual({ muscle: child.muscle, step: 2, recovering: true, pick: child.parent })
     expect(new Set(fills.map(f => f.muscle)).size).toBe(fills.length)
     expect(zoneFills([parent] as never, true).every(f => f.step === null && !f.recovering)).toBe(true)
+  })
+})
+
+describe('the day\'s plan, a layer over Home (RFC 0098)', () => {
+  const plan = (exercise: string, targets: PlannedExercise['targets'], extra: Partial<PlannedExercise> = {}): PlannedExercise =>
+    ({ id: exercise, date: DATE, exercise, targets, plannedBy: 'user', ...extra })
+  const run = (plans: PlannedExercise[]) => planPreview({ ...rows, plans, aliases: [], date: DATE })
+  const many = Array.from({ length: 40 }, () => ({ weight: 100, reps: 5 }))
+
+  it('is absent with no open plan that day', () => {
+    expect(run([])).toBeNull()
+    expect(run([plan('Bench press', [], { date: '2026-10-19' })])).toBeNull()
+    expect(run([plan('Bench press', [], { loggedAs: 'se-9' })])).toBeNull()
+    expect(view(rows).plan).toBeNull()
+  })
+
+  it('names the gaps the plan reaches and those left after it', () => {
+    const p = run([plan('Bench press', many)])!
+    expect([...p.reached]).toEqual(['Chest'])
+    expect(view(rows, null, p).plan).toEqual({
+      reached: ['Chest'], line: "Today's plan reaches chest. After it: hams and quads still missing.",
+    })
+  })
+
+  it('reaches a catalogue lift never logged, through the links a first log would write', () => {
+    expect(run([plan('Back Squat', [])])!.reached.has('Quadriceps')).toBe(true)
+  })
+
+  it('a plan without targets reaches its muscles but adds no sets', () => {
+    const p = run([plan('Bench press', [])])!
+    expect(p.reached.has('Chest')).toBe(true)
+    expect(p.gapsAfter.map(g => g.name)).toContain('Chest')
+  })
+
+  it('says so when it reaches no gap, and leaves the read to logged work', () => {
+    const p = { reached: new Set(['Calves']), gapsAfter: [] }
+    const v = view(rows, null, p)
+    expect(v.plan!.line).toBe("Today's plan reaches no gap. After it, no muscle gap is left.")
+    expect({ ...v, plan: null }).toEqual(view(rows))
   })
 })

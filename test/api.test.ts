@@ -15,7 +15,7 @@ const DATE = '2026-10-20'
 /** A Supabase that accepts `accepted` and answers every table with no rows,
  *  but a profile, and the menu's sections when `sections` holds them. Records
  *  each request's address and bearer token. */
-function fakeSupabase(accepted: string | null, sections: string[] = [], muscles: string[] = []) {
+function fakeSupabase(accepted: string | null, sections: string[] = [], muscles: string[] = [], plans: string[] = []) {
   const calls: { url: string; auth: string | null; method: string }[] = []
   const fakeFetch: typeof fetch = async (input, init) => {
     const url = String(input)
@@ -34,6 +34,12 @@ function fakeSupabase(accepted: string | null, sections: string[] = [], muscles:
     }
     if (url.includes('/muscle_groups')) {
       return json(muscles.map(name => ({ id: name, name, body_region: 'upper', parent_id: null })))
+    }
+    if (url.includes('/planned_exercises')) {
+      return json(plans.map((exercise, i) => ({
+        id: `p${i}`, plan_date: DATE, exercise, target_sets: [{ weight: 40, reps: 8 }], sort_order: i,
+        planned_by: 'user', session_exercise_id: null, superset_group_id: null,
+      })))
     }
     return json([])
   }
@@ -146,6 +152,20 @@ describe('Home as it is printed (RFCs 0096, 0118)', () => {
     expect(calls.some(c => c.url.includes('/bodyweight_logs'))).toBe(true)
     expect((await get(api, `/api/view/home?date=${DATE}`, LIVE)).status).toBe(400)
     expect((await get(fakeSupabase(null).api, `/api/view/home?date=${DATE}&lastNight=2026-10-19`, LIVE)).status).toBe(401)
+  })
+})
+
+describe('Home on a planned day (RFCs 0098, 0118)', () => {
+  it('lays the day\'s open plan over the map, asking only for that day\'s', async () => {
+    const { api, calls } = fakeSupabase(LIVE, [], ['Quadriceps'], ['Back Squat'])
+    const view = await (await get(api, `/api/view/home?date=${DATE}&lastNight=2026-10-19`, LIVE)).json()
+    expect(view.plan.reached).toEqual(['Quadriceps'])
+    expect(view.plan.line).toContain("Today's plan reaches quads.")
+    const asked = calls.find(c => c.url.includes('/planned_exercises'))!.url
+    expect(asked).toContain(`plan_date=eq.${DATE}`)
+    expect(asked).toContain('session_exercise_id=is.null')
+    const none = await (await get(fakeSupabase(LIVE).api, `/api/view/home?date=${DATE}&lastNight=2026-10-19`, LIVE)).json()
+    expect(none.plan).toBeNull()
   })
 })
 
