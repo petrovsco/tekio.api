@@ -26,6 +26,8 @@ export default {
       url.protocol = 'https:'
       return Response.redirect(url.href, 308)
     }
+    // Nothing here is for a search engine.
+    if (url.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n')
     const found = await api.fetch(request)
     const answer = new Response(found.body, found)
     answer.headers.set('Strict-Transport-Security', 'max-age=63072000')

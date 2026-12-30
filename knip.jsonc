@@ -8,14 +8,14 @@
 
   "workspaces": {
     ".": {
-      // Vercel serves `api/index.ts` as the API (RFC 0094) by file-name
-      // convention, so knip is told it is an entry.
-      "entry": ["api/**/*.{ts,mts}", "test/**/*.ts"],
+      // `worker.ts`, the API at Cloudflare (RFC 0094), is found by itself
+      // through wrangler.jsonc.
+      "entry": ["test/**/*.ts"],
 
       // The two edge functions under `supabase/functions/` are a separate Deno
       // project — `jsr:` imports, a different runtime — so they are outside the
       // project rather than ignored inside it.
-      "project": ["api/**/*.{ts,mts}", "test/**/*.ts"]
+      "project": ["test/**/*.ts"]
     },
 
     // The reads (RFC 0094 step 1). Its entry is the package's `exports`, found
