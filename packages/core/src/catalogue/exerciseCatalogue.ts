@@ -5,7 +5,7 @@
 // Each entry names its movement pattern and inherits that pattern's links
 // (movementPatterns.ts beside this file). An entry that departs from its pattern
 // carries its own complete link set AND a one-line reason; the standing check
-// in tekio.web's src/test/exerciseCatalogue.test.ts fails on links without one.
+// in test/exerciseCatalogue.test.ts fails on links without one.
 //
 // Scope: lifts. Stretches, foam rolling and mobility drills keep their own
 // `recovery` model; jumps, throws, sprints and sled work are power drills with
@@ -458,10 +458,11 @@ export const catalogueEntryFor = (name: string): CatalogueEntry | undefined => b
  *  flag on the entry: three are not catalogue lifts, and being a hold says
  *  nothing about which muscles a lift counts for. Any other exercise is timed
  *  when it was last logged or planned in seconds. */
-const TIMED = new Set([
+export const HOLD_NAMES: string[] = [
   'Plank', 'Side Plank', 'Hollow Hold', 'Copenhagen Plank',
   'Dead Hang', 'Dead Hangs', 'Wall Sit', 'Wall Sits', 'L-sit', 'L-sits',
-].map(key))
+]
+const TIMED = new Set(HOLD_NAMES.map(key))
 
 /** Whether a name, or a catalogue spelling of one, is a hold. */
 export const isTimedName = (name: string): boolean => TIMED.has(key(catalogueEntryFor(name)?.name ?? name))
