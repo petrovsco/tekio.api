@@ -2,7 +2,7 @@
   "name": "tekio-api",
   "private": true,
   "license": "Apache-2.0",
-  "version": "2.2.94",
+  "version": "2.2.95",
   "type": "module",
   "workspaces": [
     "packages/*"
@@ -34,6 +34,7 @@
     "openapi-typescript": "^7.13.0",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.70.0",
-    "vitest": "^3.1.4"
+    "vitest": "^3.1.4",
+    "wrangler": "^4.177.0"
   }
 }

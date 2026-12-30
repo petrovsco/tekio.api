@@ -17,5 +17,5 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["vitest.config.ts", "test/**/*.ts"]
+  "include": ["vitest.config.ts", "worker.ts", "test/**/*.ts"]
 }
