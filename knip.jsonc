@@ -37,6 +37,12 @@
       "includeEntryExports": true
     },
 
+    // Our own sign-in (RFC 0119), read the same way.
+    "packages/signin": {
+      "project": ["src/**/*.ts"],
+      "includeEntryExports": true
+    },
+
     // The typed client (RFC 0094). Its schema.ts is generated whole by
     // `npm run api:client`, so what it exports is the generator's call.
     "packages/client": {

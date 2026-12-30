@@ -13,6 +13,7 @@ import {
   loadReadRows, saveWeightEntry, updateWeightEntry, deleteWeightEntry, loadOwnWeightSets, ownsRow, ownsRows, type WriteDb,
 } from '@tekio/db'
 import { bearer, tokenUserId, tokenAccepted } from './auth'
+import { signInRoutes, type SignInConfig } from './signIn'
 import {
   homeRoute, adaptationsRoute, readinessRoute, homeViewRoute, adaptationsViewRoute, readinessViewRoute,
   muscleViewRoute, qualityViewRoute, cardioViewRoute, cardioProgressRoute, mobilityViewRoute, profileViewRoute, weekViewRoute,
@@ -34,6 +35,8 @@ export interface ApiConfig {
   /** Written to `origin` on the rows a write creates: null in production,
    *  else the build that wrote them (tekio.rfcs/rfcs/done/0037-row-origin-tagging.md). */
   origin: string | null
+  /** Our own sign-in (RFC 0119). Without it only Supabase's tokens are taken. */
+  signIn?: SignInConfig
   /** Where the API's own calls go; a test passes a fake. */
   fetch?: typeof fetch
 }
@@ -50,6 +53,10 @@ export function createApi(config: ApiConfig) {
     type: 'http', scheme: 'bearer', description: 'The Supabase access token of a signed-in session.',
   })
 
+  // Before every other route: a session of ours becomes a token the rest of
+  // the API and the database read as they read Supabase's.
+  const signIn = signInRoutes(app, config.signIn)
+
   /** The caller as the database sees them: a client sending their own token,
    *  and the id their rows are filed under. Null for a missing or malformed
    *  token; `accepted` is Supabase Auth's word on a well-formed one. */
@@ -63,7 +70,7 @@ export function createApi(config: ApiConfig) {
     })
     return {
       db: { client, userId, origin: config.origin, catalogue: () => import('@tekio/core/catalogue') },
-      accepted: tokenAccepted(config.supabaseUrl, config.anonKey, token, fetchFn),
+      accepted: signIn.signed(token).then(ours => ours || tokenAccepted(config.supabaseUrl, config.anonKey, token, fetchFn)),
     }
   }
 
@@ -461,9 +468,9 @@ export function createApi(config: ApiConfig) {
 
   // An entry refused for what it holds says why, as the app's own screens do.
   // Any other failure says nothing about the rows behind it.
-  app.onError((err, c) => err instanceof KnownError
+  app.onError((err, c) => signIn.refusal(err, c) ?? (err instanceof KnownError
     ? c.json({ error: err.message }, 400)
-    : c.json({ error: 'Something went wrong.' }, 500))
+    : c.json({ error: 'Something went wrong.' }, 500)))
   app.notFound(c => c.json({ error: 'No such route.' }, 404))
 
   return app
