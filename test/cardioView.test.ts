@@ -16,6 +16,11 @@ const match = (id: string, date: string, extra: Partial<SportEntry> = {}): Sport
 describe('the history', () => {
   const view = (cardio: CardioEntry[], sports: SportEntry[] = []) => cardioView({ cardio, sports, hrMax: 190 }, ON)
 
+  it('says why a typed heart rate is not read, only while nothing can read it', () => {
+    expect(view([]).typedHrNote).toBeNull()
+    expect(cardioView({ cardio: [], sports: [], hrMax: null }, ON).typedHrNote).toMatch(/^Not read yet — add your birth date/)
+  })
+
   it('prints a run with its format, figures and the tracker\'s word', () => {
     const [row] = view([run('c1', ON, {
       type: 'Cycling', format: 'intervals', boutSeconds: 240, duration: 42.5, distance: 8, avgHr: 150, elevationGain: 30.4,

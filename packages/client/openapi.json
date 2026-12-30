@@ -571,11 +571,28 @@
           "at": {
             "type": "number",
             "description": "The dot's place along the track, 0 to 1."
+          },
+          "normal": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "number"
+              },
+              "to": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "description": "Where the person's normal lies on the same track."
           }
         },
         "required": [
           "side",
-          "at"
+          "at",
+          "normal"
         ]
       },
       "DonationStatus": {
@@ -871,11 +888,28 @@
               "at": {
                 "type": "number",
                 "description": "The dot's place along the track, 0 to 1."
+              },
+              "normal": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "number"
+                  },
+                  "to": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "description": "Where the person's normal lies on the same track."
               }
             },
             "required": [
               "side",
-              "at"
+              "at",
+              "normal"
             ],
             "description": "The gauge’s reading; null or absent draws the empty track."
           },
@@ -1032,6 +1066,13 @@
           },
           "accent": {
             "type": "boolean"
+          },
+          "logNote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Said where the entry is logged: what it does to the reads."
           }
         },
         "required": [
@@ -1039,7 +1080,8 @@
           "label",
           "value",
           "note",
-          "accent"
+          "accent",
+          "logNote"
         ]
       },
       "AdaptationsView": {
@@ -1092,6 +1134,58 @@
             "items": {
               "$ref": "#/components/schemas/SpectrumBand"
             }
+          },
+          "howTo": {
+            "type": "object",
+            "properties": {
+              "qualities": {
+                "type": "object",
+                "properties": {
+                  "power": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  },
+                  "strength": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  },
+                  "hypertrophy": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  },
+                  "muscular_endurance": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  },
+                  "anaerobic_capacity": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  },
+                  "vo2max": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  },
+                  "endurance": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  }
+                },
+                "required": [
+                  "power",
+                  "strength",
+                  "hypertrophy",
+                  "muscular_endurance",
+                  "anaerobic_capacity",
+                  "vo2max",
+                  "endurance"
+                ]
+              },
+              "principle": {
+                "type": "string"
+              },
+              "credit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "qualities",
+              "principle",
+              "credit"
+            ],
+            "description": "How to train each adaptation: fixed copy, the same on every day."
           }
         },
         "required": [
@@ -1102,7 +1196,8 @@
           "title",
           "sub",
           "maps",
-          "spectrum"
+          "spectrum",
+          "howTo"
         ]
       },
       "QualityMap": {
@@ -1238,6 +1333,53 @@
           "edge",
           "sub",
           "threshold"
+        ]
+      },
+      "HowToTrain": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ]
+            },
+            "description": "Load, reps, sets, rest and effort."
+          },
+          "cue": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the map does not show about it."
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "rows",
+          "cue",
+          "note"
         ]
       },
       "ReadinessView": {
@@ -1863,12 +2005,20 @@
               "all"
             ],
             "description": "The names a list can be narrowed to, for each lens."
+          },
+          "typedHrNote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Said beside a typed average heart rate while nothing can read it. An intervals session’s is never read, so say nothing there."
           }
         },
         "required": [
           "date",
           "sessions",
-          "names"
+          "names",
+          "typedHrNote"
         ]
       },
       "CardioSessionRow": {

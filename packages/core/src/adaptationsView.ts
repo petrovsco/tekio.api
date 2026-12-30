@@ -1,5 +1,5 @@
 import { targetShape, weightSetsIn, thresholdEnduranceCount, GAP_CUTOFF } from './adaptations'
-import { ADAPTATIONS } from './constants/adaptations'
+import { ADAPTATIONS, ADAPTATION_PRINCIPLE } from './constants/adaptations'
 import { MUSCLE_WINDOW_DAYS } from './constants/reads'
 import { muscleQualityStatesFor, muscleWindow, qualityStates, rankMuscleGaps, type MuscleState } from './fusedRead'
 import { coverageOn, type ReadRows } from './reads'
@@ -8,6 +8,7 @@ import { mapCallouts, type MapCallout } from './homeView'
 import { coverageLine, fmtAgo, fmtSets, rampStep } from './words'
 import type { MuscleQuality, TargetShape, TargetUnit } from './adaptations'
 import type { WholeBodyQuality } from './fusedRead'
+import type { Adaptation } from './types'
 
 // What the Adaptations screen prints (RFC 0118 step 2): the header, the body map
 // for each of the four muscle-linked qualities, the muscle list behind it, and
@@ -58,6 +59,18 @@ export interface SpectrumBand {
   threshold: string | null
 }
 
+/** How to train one adaptation: its prescription, row by row. */
+export interface HowToTrain {
+  title: string
+  /** Its essence in a line. */
+  summary: string
+  /** "Load", "Reps", "Sets", "Rest", "Effort", with what each should be. */
+  rows: { label: string; value: string }[]
+  cue: string
+  /** What the map does not show about it. */
+  note: string | null
+}
+
 export interface AdaptationsView {
   date: string
   windowDays: number
@@ -71,10 +84,44 @@ export interface AdaptationsView {
   sub: string
   maps: Record<MuscleQuality, QualityMap>
   spectrum: SpectrumBand[]
+  /** Fixed copy, in the answer so that a sheet opens on it at once. */
+  howTo: {
+    qualities: Record<Adaptation, HowToTrain>
+    /** Said under every one of them, then where the seven come from. */
+    principle: string
+    credit: string
+  }
 }
 
 const MAP_ORDER: MuscleQuality[] = ['power', 'strength', 'hypertrophy', 'muscular_endurance']
 const SPECTRUM_ORDER: WholeBodyQuality[] = ['anaerobic_capacity', 'vo2max', 'endurance']
+
+/** 039 S4 (inventory D17): heavy strength work also builds power in the
+ *  not-yet-strong, but the map never credits a strength set to power. */
+const POWER_NOTE = 'If you already squat heavy, an empty power fill is a smaller gap than it looks: heavy strength sets also '
+  + 'build power in the not-yet-strong (Cormie 2010). The map still counts velocity work only — that is the part '
+  + 'that silently disappears from a lifter\'s week.'
+
+const HOW_TO: AdaptationsView['howTo'] = {
+  qualities: Object.fromEntries(ADAPTATIONS.map((a): [Adaptation, HowToTrain] => [a.key, {
+    title: a.label,
+    summary: a.summary,
+    rows: [
+      { label: 'Load', value: a.rx.load },
+      { label: 'Reps', value: a.rx.reps },
+      { label: 'Sets', value: a.rx.sets },
+      { label: 'Rest', value: a.rx.rest },
+      { label: 'Effort', value: a.rx.effort },
+    ],
+    cue: a.rx.cue,
+    note: a.key === 'power' ? POWER_NOTE : null,
+  }])) as Record<Adaptation, HowToTrain>,
+  principle: ADAPTATION_PRINCIPLE,
+  // A taxonomy credit only — the blanket attribution was false for four of the
+  // protocols (039 S10, ledger D26); named protocols carry their author.
+  credit: 'Seven adaptations after Dr. Andy Galpin (Huberman Lab guest series, 2023). Each prescription is sourced '
+    + 'separately; named protocols carry their author.',
+}
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -148,5 +195,6 @@ export function adaptationsView(rows: ReadRows, date: string): AdaptationsView {
     sub: zeroData ? '' : coverageLine(coverage, MUSCLE_WINDOW_DAYS),
     maps,
     spectrum,
+    howTo: HOW_TO,
   }
 }

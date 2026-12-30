@@ -68,6 +68,8 @@ export interface FoldTile {
   value: string
   note: string
   accent: boolean
+  /** Said where the entry is logged: what it does to the reads. */
+  logNote: string | null
 }
 
 export interface HomeView {
@@ -111,6 +113,10 @@ export interface HomeView {
   wholeBody: QualityTile[]
   folds: FoldTile[]
 }
+
+/** What a donation does to the reads, for the sheet it is logged in. */
+const DONATION_NOTE = `A full donation holds training for ${DONATION_SUPPRESSION.acuteHours} h and suppresses aerobic work for `
+  + `~${DONATION_SUPPRESSION.aerobicTailDays} d — it lands on the readiness gate, not on the map.`
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -305,17 +311,19 @@ export function homeView(
   // destination (P3). Blood sits here rather than on the readiness card: it is
   // logged a few times a year, sleep and HRV every day.
   const bwDays = bodyweight ? daysBetween(bodyweight.date, date) : null
+  const weight = bodyweight
+    ? { value: `${bodyweight.weight.toFixed(1)} kg`, note: bwDays === 0 ? 'today' : bwDays === 1 ? 'yesterday' : `${bwDays} d ago`, accent: false }
+    : { value: '—', note: 'tap to log', accent: false }
+  const blood = don.acuteHold
+    ? { value: don.daysSince === 0 ? 'today' : `${don.daysSince} d`, note: '48 h hold', accent: true }
+    : don.aerobicSuppressed
+      ? { value: `${don.daysSince} d`, note: 'aerobic tail', accent: true }
+      : don.daysSince !== null
+        ? { value: `${don.daysSince} d`, note: don.eligibleInDays > 0 ? `eligible in ${don.eligibleInDays} d` : 'eligible', accent: false }
+        : { value: '—', note: 'tap to log', accent: false }
   const folds: FoldTile[] = [
-    bodyweight
-      ? { kind: 'weight', label: 'WEIGHT', value: `${bodyweight.weight.toFixed(1)} kg`, note: bwDays === 0 ? 'today' : bwDays === 1 ? 'yesterday' : `${bwDays} d ago`, accent: false }
-      : { kind: 'weight', label: 'WEIGHT', value: '—', note: 'tap to log', accent: false },
-    don.acuteHold
-      ? { kind: 'blood', label: 'BLOOD', value: don.daysSince === 0 ? 'today' : `${don.daysSince} d`, note: '48 h hold', accent: true }
-      : don.aerobicSuppressed
-        ? { kind: 'blood', label: 'BLOOD', value: `${don.daysSince} d`, note: 'aerobic tail', accent: true }
-        : don.daysSince !== null
-          ? { kind: 'blood', label: 'BLOOD', value: `${don.daysSince} d`, note: don.eligibleInDays > 0 ? `eligible in ${don.eligibleInDays} d` : 'eligible', accent: false }
-          : { kind: 'blood', label: 'BLOOD', value: '—', note: 'tap to log', accent: false },
+    { kind: 'weight', label: 'WEIGHT', ...weight, logNote: null },
+    { kind: 'blood', label: 'BLOOD', ...blood, logNote: DONATION_NOTE },
   ]
 
   const missing = coverageParts(coverage)

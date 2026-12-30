@@ -3,7 +3,7 @@ import {
   muscleStates, rankMuscleGaps, qualityStates, systemicReadiness, donationStatus, fusedVerdict,
   overnightHrvReading, bandForZ, HISTORY_WEEKS, morningHrvReading, checkInReading, checkInTotal,
   readinessNotes, autoReadinessMethod, overnightConnected, wholeNumbers, readinessTrend,
-  GAUGE_NORMAL, muscleWeeklySets, muscleSources, muscleQualityMix, muscleQualityStates,
+  muscleWeeklySets, muscleSources, muscleQualityMix, muscleQualityStates,
   muscleWindow, type MuscleState, type MuscleQuality, HRV_BAND_Z, RECOVER_DAYS, RECOVER_MIN_SETS,
   MUSCLE_WINDOW_DAYS, MUSCLE_SET_TARGET, type TargetUnit,
 } from '@tekio/core'
@@ -575,7 +575,7 @@ describe('checkInReading', () => {
     const r17 = checkInReading(checkInHistory({ ...answers(4), mood: 1 }), TODAY)!
     expect(r17.recent).toBeLessThan(r17.normal.low)
     expect(r17.gauge.side).toBe('below')
-    expect(r17.gauge.at).toBeLessThan(GAUGE_NORMAL.from)
+    expect(r17.gauge.at).toBeLessThan(r17.gauge.normal.from)
   })
 
   it('needs today answered and 14 earlier check-ins', () => {
@@ -623,17 +623,18 @@ describe('the readiness gauge', () => {
     expect(at(0).at).toBeCloseTo(0.5, 5)
     expect(at(-0.25).at).toBeCloseTo(0.4, 5)
     expect(at(0.25).at).toBeCloseTo(0.6, 5)
+    expect(at(0).normal).toEqual({ from: 0.3, to: 0.7 })
   })
 
   it('keeps a reading just under the normal visibly outside it', () => {
     const g = at(-0.51)
     expect(g.side).toBe('below')
-    expect(g.at).toBeLessThanOrEqual(GAUGE_NORMAL.from - 0.02)
+    expect(g.at).toBeLessThanOrEqual(g.normal.from - 0.02)
   })
 
   it('pins readings past the ends of the track', () => {
-    expect(at(-3)).toEqual({ side: 'below', at: 0 })
-    expect(at(3)).toEqual({ side: 'above', at: 1 })
+    expect(at(-3)).toMatchObject({ side: 'below', at: 0 })
+    expect(at(3)).toMatchObject({ side: 'above', at: 1 })
   })
 })
 
