@@ -4706,10 +4706,10 @@ export interface components {
             /** @description A hold, logged in seconds. */
             timed: boolean;
             /**
-             * @description Logged before; in the catalogue; on file with its muscles; or known only by a spelling, which a picker does not offer.
+             * @description Logged before; in the catalogue; on file with its muscles; known only by a spelling; or only planned, or only known to be a hold. A picker does not offer the last two, and the last is still asked its movement.
              * @enum {string}
              */
-            from: "log" | "catalogue" | "file" | "spelling";
+            from: "log" | "catalogue" | "file" | "spelling" | "named";
         };
         MovementArea: {
             label: string;

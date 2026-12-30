@@ -458,10 +458,11 @@ export const catalogueEntryFor = (name: string): CatalogueEntry | undefined => b
  *  flag on the entry: three are not catalogue lifts, and being a hold says
  *  nothing about which muscles a lift counts for. Any other exercise is timed
  *  when it was last logged or planned in seconds. */
-const TIMED = new Set([
+export const HOLD_NAMES: string[] = [
   'Plank', 'Side Plank', 'Hollow Hold', 'Copenhagen Plank',
   'Dead Hang', 'Dead Hangs', 'Wall Sit', 'Wall Sits', 'L-sit', 'L-sits',
-].map(key))
+]
+const TIMED = new Set(HOLD_NAMES.map(key))
 
 /** Whether a name, or a catalogue spelling of one, is a hold. */
 export const isTimedName = (name: string): boolean => TIMED.has(key(catalogueEntryFor(name)?.name ?? name))

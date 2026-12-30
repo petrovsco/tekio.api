@@ -21,7 +21,10 @@ describe('the lifts on offer', () => {
     weights: [row('a', '2026-06-01', sets([50, 8]), 'Rows'), row('b', '2026-06-02', [hold(40)], 'Ring Hold'), row('c', '2026-06-03', sets([50, 8]), 'Bench Press')],
     exerciseMuscles: [link('Sled Push', 'Quadriceps'), link('Bench Press', 'Chest'), link('Couch Stretch', 'Hip Flexors', 'recovery')],
     aliases: [alias('My Row', 'Rows', true), alias('Prowler', 'Sled Push'), alias('Rear-foot Stretch', 'Couch Stretch'), alias('my-row', 'Leg Press')],
-    plans: [{ id: 'p', date: DATE, exercise: 'Sled Push', targets: [hold(20, 40)], plannedBy: 'user' }] as PlannedExercise[],
+    plans: [
+      { id: 'p', date: DATE, exercise: 'Sled Push', targets: [hold(20, 40)], plannedBy: 'user' },
+      { id: 'q', date: DATE, exercise: 'Tyre Drag', targets: sets([40, 6]), plannedBy: 'user' },
+    ] as PlannedExercise[],
   }
   const { lifts, movements } = liftsView(rows, DATE)
   const by = (name: string) => lifts.find(l => l.name === name)
@@ -38,7 +41,15 @@ describe('the lifts on offer', () => {
 
   it('leaves out a stretch, but still knows a spelling that points at it', () => {
     expect(by('Couch Stretch')).toEqual({ name: 'Couch Stretch', spellings: ['Rear-foot Stretch'], timed: false, from: 'spelling' })
-    expect(lifts.at(-1)!.from).toBe('spelling')
+    expect(lifts.filter(l => l.from === 'spelling').map(l => l.name)).toEqual(['Couch Stretch'])
+  })
+
+  it('knows how a planned lift, or a hold not in the catalogue, is counted, last of all', () => {
+    expect(by('Tyre Drag')).toEqual({ name: 'Tyre Drag', spellings: [], timed: false, from: 'named' })
+    expect(by('Dead Hang')).toEqual({ name: 'Dead Hang', spellings: [], timed: true, from: 'named' })
+    expect(by('Plank')!.from).toBe('catalogue')
+    expect(lifts.at(-1)!.from).toBe('named')
+    expect(new Set(lifts.map(l => normaliseExerciseName(l.name))).size).toBe(lifts.length)
   })
 
   it('files a spelling under one lift, the person’s own first', () => {

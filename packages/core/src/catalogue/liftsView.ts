@@ -8,7 +8,7 @@ import { muscleSources } from '../fusedRead'
 import { isTimedSet } from '../sets'
 import type { ExerciseAlias, ExerciseMuscleLink, LiftSet, PlannedExercise, WeightEntry } from '../types'
 import { fmtDate, fmtSets } from '../words'
-import { CATALOGUE_ALIASES, CATALOGUE_NAMES, EXERCISE_CATALOGUE, isTimedName, linksFor } from './exerciseCatalogue'
+import { CATALOGUE_ALIASES, CATALOGUE_NAMES, EXERCISE_CATALOGUE, HOLD_NAMES, isTimedName, linksFor } from './exerciseCatalogue'
 import { MOVEMENT_AREAS, type MovementArea } from './movementQuestion'
 
 export interface LiftName {
@@ -19,9 +19,10 @@ export interface LiftName {
   /** A hold, logged in seconds (RFC 0107). */
   timed: boolean
   /** Why it is here: it was logged; it is one of the catalogue's; it is on
-   *  file with the muscles it trains; or only a spelling points at it, and a
-   *  picker does not offer it. */
-  from: 'log' | 'catalogue' | 'file' | 'spelling'
+   *  file with the muscles it trains; only a spelling points at it; or it is
+   *  only planned, or only known to be a hold. A picker does not offer the last
+   *  two kinds, and a lift of the last kind is still asked its movement. */
+  from: 'log' | 'catalogue' | 'file' | 'spelling' | 'named'
 }
 
 export interface LiftsView {
@@ -74,6 +75,10 @@ export function liftsView(
 
   const timed = timedOf(rows.weights, rows.plans)
   const offered = new Set(names.map(key))
+  // Nothing says which muscles these train, only how their sets are counted.
+  const known = new Set([...offered, ...spellings.keys(), ...taken])
+  const named = [...rows.plans.filter(p => p.targets.length > 0).map(p => p.exercise), ...HOLD_NAMES]
+    .filter(n => !known.has(key(n)) && !!known.add(key(n)))
   const lift = (name: string, from: LiftName['from']): LiftName =>
     ({ name, spellings: spellings.get(key(name))?.list ?? [], timed: timed(name), from })
   return {
@@ -81,6 +86,7 @@ export function liftsView(
     lifts: [
       ...names.map(n => lift(n, logged.has(n) ? 'log' : catalogue.has(key(n)) ? 'catalogue' : 'file')),
       ...[...spellings].filter(([k]) => !offered.has(k)).map(([, s]) => lift(s.name, 'spelling')),
+      ...named.map(n => lift(n, 'named')),
     ],
     movements: MOVEMENT_AREAS,
   }

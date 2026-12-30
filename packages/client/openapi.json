@@ -2695,9 +2695,10 @@
               "log",
               "catalogue",
               "file",
-              "spelling"
+              "spelling",
+              "named"
             ],
-            "description": "Logged before; in the catalogue; on file with its muscles; or known only by a spelling, which a picker does not offer."
+            "description": "Logged before; in the catalogue; on file with its muscles; known only by a spelling; or only planned, or only known to be a hold. A picker does not offer the last two, and the last is still asked its movement."
           }
         },
         "required": [

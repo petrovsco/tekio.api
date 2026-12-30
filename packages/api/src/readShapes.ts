@@ -523,8 +523,8 @@ const LiftNameShape: z.ZodType<LiftName> = z.object({
     description: 'Other spellings of it, matched as the name is: letters and digits only, whatever the case. A name wins over a spelling.',
   }),
   timed: z.boolean().openapi({ description: 'A hold, logged in seconds.' }),
-  from: z.enum(['log', 'catalogue', 'file', 'spelling']).openapi({
-    description: 'Logged before; in the catalogue; on file with its muscles; or known only by a spelling, which a picker does not offer.',
+  from: z.enum(['log', 'catalogue', 'file', 'spelling', 'named']).openapi({
+    description: 'Logged before; in the catalogue; on file with its muscles; known only by a spelling; or only planned, or only known to be a hold. A picker does not offer the last two, and the last is still asked its movement.',
   }),
 }).openapi('LiftName')
 
