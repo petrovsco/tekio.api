@@ -5,8 +5,7 @@
 // route and commit what it writes.
 //
 // The API is TypeScript source with extensionless imports, which Node cannot
-// load as it is; esbuild bundles it into memory first, as build-api.mjs does
-// for the Vercel function.
+// load as it is; esbuild bundles it into memory first.
 import { build } from 'esbuild'
 import { writeFile } from 'node:fs/promises'
 import openapiTS, { astToString } from 'openapi-typescript'

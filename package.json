@@ -2,13 +2,13 @@
   "name": "tekio-api",
   "private": true,
   "license": "Apache-2.0",
-  "version": "2.2.95",
+  "version": "2.2.96",
   "type": "module",
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc -b && node scripts/build-api.mjs",
+    "build": "tsc -b",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",

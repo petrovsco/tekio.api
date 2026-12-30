@@ -10,7 +10,7 @@ name: Publish packages
 # each package once with `npm trust github <package> --file publish-packages.yml
 # --repo petrovsco/tekio.api --allow-publish`. Trusted publishing needs npm 11.5 or
 # later, hence Node 24. Installing takes no token either, so a cloud session and
-# Vercel install them as they install anything else. (GitHub Packages, used for
+# GitHub Actions install them as they install anything else. (GitHub Packages, used for
 # 2.2.89 only, asks for a token even to install a public package.)
 
 on:
