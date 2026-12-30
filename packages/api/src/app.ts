@@ -5,7 +5,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { PostgrestClient } from '@supabase/postgrest-js'
 import {
-  KnownError, homeRead, homeView, adaptationsView, readinessView, muscleView, qualityView, cardioView, cardioProgressView, mobilityView, profileView, adaptationsRead, readinessRead, profileHrMax, type ReadRows, type ExposureBout, type MobilityEntry,
+  KnownError, homeRead, homeView, adaptationsView, readinessView, muscleView, qualityView, cardioView, cardioProgressView, mobilityView, profileView, weightsView, finishView, oneRepMaxView, adaptationsRead, readinessRead, profileHrMax, type ReadRows, type ExposureBout, type MobilityEntry,
   type NewSportFlags, type SessionPlanPatch,
 } from '@tekio/core'
 import * as rows from '@tekio/db'
@@ -17,6 +17,7 @@ import { signInRoutes, type SignInConfig } from './signIn'
 import {
   homeRoute, adaptationsRoute, readinessRoute, homeViewRoute, adaptationsViewRoute, readinessViewRoute,
   muscleViewRoute, qualityViewRoute, cardioViewRoute, cardioProgressRoute, mobilityViewRoute, profileViewRoute, weekViewRoute,
+  weightsViewRoute, liftsViewRoute, liftViewRoute, muscleLiftsViewRoute, oneRepMaxRoute, finishViewRoute,
 } from './reads'
 import { startRoute } from './start'
 import {
@@ -225,6 +226,59 @@ export function createApi(config: ApiConfig) {
       return weekView({ ...read, plans, aliases }, start, date)
     })
     return loaded ? c.json(loaded, 200) : c.json(refused, 401)
+  })
+
+  app.openapi(weightsViewRoute, async c => {
+    const { date } = c.req.valid('query')
+    const weights = await loadedFor(c.req.header('authorization'), db => rows.loadWeights(db))
+    return weights ? c.json(weightsView(weights, date), 200) : c.json(refused, 401)
+  })
+
+  // The plans say whether a lift never logged is a hold, so every open one loads.
+  app.openapi(liftsViewRoute, async c => {
+    const { date } = c.req.valid('query')
+    const loaded = await loadedFor(c.req.header('authorization'), async db => {
+      const [catalogue, weights, exerciseMuscles, aliases, plans] = await Promise.all([
+        db.catalogue(), rows.loadWeights(db), rows.loadExerciseMuscleLinks(db), rows.loadExerciseAliases(db), rows.loadPlans(db),
+      ])
+      return catalogue.liftsView({ weights, exerciseMuscles, aliases, plans }, date)
+    })
+    return loaded ? c.json(loaded, 200) : c.json(refused, 401)
+  })
+
+  app.openapi(liftViewRoute, async c => {
+    const { date, exercise, entry } = c.req.valid('query')
+    const loaded = await loadedFor(c.req.header('authorization'), async db => {
+      const [catalogue, log, exercises] = await Promise.all([db.catalogue(), rows.loadLiftLog(db, exercise), rows.loadExercises(db)])
+      return catalogue.liftView({ log, exerciseAdaptations: rows.exerciseAdaptationMap(exercises) }, exercise, date, entry)
+    })
+    return loaded ? c.json(loaded, 200) : c.json(refused, 401)
+  })
+
+  app.openapi(muscleLiftsViewRoute, async c => {
+    const { date, muscle } = c.req.valid('query')
+    const loaded = await loadedFor(c.req.header('authorization'), async db => {
+      const [catalogue, weights, exerciseMuscles] = await Promise.all([
+        db.catalogue(), rows.loadWeights(db), rows.loadExerciseMuscleLinks(db),
+      ])
+      return catalogue.muscleLiftsView({ weights, exerciseMuscles }, muscle, date)
+    })
+    return loaded ? c.json(loaded, 200) : c.json(refused, 401)
+  })
+
+  // Reads no row, but answers only a signed-in caller, like every route.
+  app.openapi(oneRepMaxRoute, async c => {
+    if (!(await writerFor(c.req.header('authorization')))) return c.json(refused, 401)
+    return c.json({ oneRepMax: oneRepMaxView(c.req.valid('json').sets) }, 200)
+  })
+
+  app.openapi(finishViewRoute, async c => {
+    const { date, lifts } = c.req.valid('json')
+    const loaded = await loadedFor(c.req.header('authorization'), db =>
+      Promise.all([rows.loadWeights(db), rows.loadExerciseMuscleLinks(db), rows.loadMuscleGroups(db)]))
+    if (!loaded) return c.json(refused, 401)
+    const [weights, exerciseMuscles, muscleGroups] = loaded
+    return c.json(finishView({ weights, exerciseMuscles, muscleGroups }, lifts, date), 200)
   })
 
   app.openapi(adaptationsRoute, async c => {

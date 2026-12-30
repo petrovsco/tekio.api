@@ -1269,6 +1269,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/view/weights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Weights log as it is printed, newest first, a superset as one row. */
+        get: operations["getWeightsView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/view/lifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every lift a picker offers, with its other spellings, and the question for a name nothing knows. */
+        get: operations["getLiftsView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/view/lift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One lift for its log form: the sessions its sets can be filled from, the sets to beat, and its progress. */
+        get: operations["getLiftView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/view/muscle/lifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The lifts that feed one muscle, with what was last done of each. */
+        get: operations["getMuscleLiftsView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/view/one-rep-max": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The best one-rep max these sets support, taken to failure. */
+        post: operations["askOneRepMax"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/view/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What finishing these lifts does to the body map: before and after, and the quality they mostly trained. */
+        post: operations["askFinishView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/read/adaptations": {
         parameters: {
             query?: never;
@@ -5074,6 +5176,153 @@ export interface components {
                 strong: boolean;
             }[] | null;
         };
+        WeightsView: {
+            date: string;
+            /** @description Newest first. */
+            log: components["schemas"]["LiftRun"][];
+            /** @description Every lift ever logged, by name. */
+            exercises: string[];
+            oneRepMax: {
+                /** @description Offer a one-rep max for a set with a load and no more reps than this. */
+                upToReps: number;
+                /** @description Said when the set was not taken to failure. */
+                notToFailure: string;
+            };
+        };
+        LiftRun: {
+            date: string;
+            /** @description The date as printed. */
+            day: string;
+            /** @description "Superset" or "Circuit"; null for a lift on its own. */
+            group: string | null;
+            lifts: {
+                /** @description The log entry the row opens. */
+                id: string;
+                exercise: string;
+                /** @description Each set as printed. */
+                sets: string[];
+            }[];
+        };
+        LiftsView: {
+            date: string;
+            /** @description In the order a picker offers them. */
+            lifts: components["schemas"]["LiftName"][];
+            /** @description Asked of a name no lift matches; the answer is the log route’s `pattern`. */
+            movements: components["schemas"]["MovementArea"][];
+        };
+        LiftName: {
+            name: string;
+            /** @description Other spellings of it, matched as the name is: letters and digits only, whatever the case. A name wins over a spelling. */
+            spellings: string[];
+            /** @description A hold, logged in seconds. */
+            timed: boolean;
+            /**
+             * @description Logged before; in the catalogue; on file with its muscles; known only by a spelling; or only planned, or only known to be a hold. A picker does not offer the last two, and the last is still asked its movement.
+             * @enum {string}
+             */
+            from: "log" | "catalogue" | "file" | "spelling" | "named";
+        };
+        MovementArea: {
+            label: string;
+            choices: {
+                /** @enum {string} */
+                pattern: "squat" | "lunge" | "hingeStraightKnee" | "hingeKneeBent" | "hipExtensionBentKnee" | "kneeFlexion" | "kneeExtension" | "hipAbduction" | "hipAdduction" | "plantarFlexion" | "horizontalPush" | "verticalPush" | "elbowExtension" | "shoulderAbduction" | "uprightRow" | "horizontalAdduction" | "shoulderFlexion" | "scapularElevation" | "verticalPull" | "horizontalPull" | "elbowFlexion" | "horizontalAbduction" | "straightArmExtension" | "wristAndGrip" | "shoulderExternalRotation" | "spinalFlexion" | "hipFlexionTrunk" | "antiExtension" | "rotation" | "lateralFlexion" | "carry" | "olympic";
+                label: string;
+                /** @description Common lifts of the same movement. */
+                like: string;
+                /** @description The muscles it is linked to. */
+                muscles: string[];
+            }[];
+        };
+        LiftView: {
+            date: string;
+            exercise: string;
+            /** @description The past sessions its sets can be filled from, the last one first; empty when never logged. */
+            fills: components["schemas"]["LiftFill"][];
+            /** @description A new set with a load is a personal best when none of these has both its load or more and its reps or more. A hold is held against holds only, by its seconds, at any load. */
+            bests: components["schemas"]["LiftSet"][];
+            progress: {
+                /** @description Draw `longest`, in seconds, rather than the load. */
+                timed: boolean;
+                /** @description One a session, oldest first. */
+                points: {
+                    key: string;
+                    label: string;
+                    maxWeight: number;
+                    /** @description Load times reps, in kg. */
+                    volume: number;
+                    longest: number;
+                }[];
+            };
+        };
+        LiftFill: {
+            /** @enum {string} */
+            from: "last" | "strength" | "hypertrophy" | "muscular_endurance" | "power" | "max_weight" | "max_volume";
+            label: string;
+            /** @description The log entry; two ways to fill may be the same session. */
+            id: string;
+            /** @description Its day inside a sentence. */
+            day: string;
+            sets: components["schemas"]["LiftSet"][];
+            /** @description The sets as printed. */
+            line: string;
+        };
+        LiftSet: {
+            /** @description Load in kg; 0 for bodyweight. */
+            weight: number;
+            /** @description Whole reps; 1 for a hold. */
+            reps: number;
+            /** @description How long a hold lasted, in whole seconds (RFC 0107). */
+            seconds?: number;
+        };
+        MuscleLiftsView: {
+            date: string;
+            muscle: string;
+            /** @description The ones logged, latest first, then the ones never logged, prime movers first. */
+            lifts: components["schemas"]["MuscleLift"][];
+        };
+        MuscleLift: {
+            name: string;
+            /** @description When it was last logged and what was done, or that it never was. */
+            line: string;
+            /** @description Logged today already. */
+            today: boolean;
+            timed: boolean;
+            /** @description What was last done, to start from; empty when never logged. */
+            sets: components["schemas"]["LiftSet"][];
+        };
+        /** @description Null when no set supports one. */
+        OneRepMax: {
+            label: string;
+            value: string;
+            note: string;
+        } | null;
+        FinishView: {
+            date: string;
+            /** @description Null when the lifts count for no muscle. */
+            change: {
+                /** @description Before, then after. */
+                maps: {
+                    label: string;
+                    zones: components["schemas"]["ZoneFill"][];
+                }[];
+                /** @description The muscles the lifts reached, to be edged on both maps. */
+                trained: string[];
+                caption: string;
+                /** @description Most moved first. */
+                rows: {
+                    muscle: string;
+                    before: string;
+                    after: string;
+                }[];
+                /** @description The quality most of the sets trained: these lifts, then the window. */
+                mix: {
+                    label: string;
+                    mostly: string;
+                    count: string;
+                }[];
+            } | null;
+        };
         AdaptationsRead: {
             date: string;
             coverage: {
@@ -5175,14 +5424,6 @@ export interface components {
             exercise: string;
             sets: components["schemas"]["LiftSet"][];
             supersetId?: string;
-        };
-        LiftSet: {
-            /** @description Load in kg; 0 for bodyweight. */
-            weight: number;
-            /** @description Whole reps; 1 for a hold. */
-            reps: number;
-            /** @description How long a hold lasted, in whole seconds (RFC 0107). */
-            seconds?: number;
         };
         BodyweightEntry: {
             date: string;
@@ -5872,6 +6113,282 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WeekView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getWeightsView: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Weights view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightsView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLiftsView: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lifts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiftsView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLiftView: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+                /** @description The lift’s name on file, whatever the case. */
+                exercise: string;
+                /** @description The log entry being written now: neither its own last time nor its own best. */
+                entry?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lift. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiftView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMuscleLiftsView: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+                /** @description The muscle’s name, as the Home view’s map names it. */
+                muscle: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The muscle’s lifts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MuscleLiftsView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    askOneRepMax: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sets: components["schemas"]["LiftSet"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        oneRepMax: components["schemas"]["OneRepMax"];
+                    };
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    askFinishView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The person's own calendar day, YYYY-MM-DD.
+                     * @example 2026-10-20
+                     */
+                    date: string;
+                    /** @description One lift, or the lifts of a superset. */
+                    lifts: {
+                        /** @description Its log entry, once a set of it is in: the sets given stand in for the entry’s. */
+                        id?: string;
+                        /**
+                         * @description The person's own calendar day, YYYY-MM-DD.
+                         * @example 2026-10-20
+                         */
+                        date: string;
+                        exercise: string;
+                        sets: components["schemas"]["LiftSet"][];
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The finish view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinishView"];
                 };
             };
             /** @description A parameter is missing or malformed. */
