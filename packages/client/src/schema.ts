@@ -75,6 +75,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/view/adaptations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Adaptations as it is printed: the header, a body map for each muscle-linked quality, and the effort spectrum. */
+        get: operations["getAdaptationsView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/read/adaptations": {
         parameters: {
             query?: never;
@@ -3473,6 +3490,55 @@ export interface components {
             note: string;
             accent: boolean;
         };
+        AdaptationsView: {
+            date: string;
+            windowDays: number;
+            zeroData: boolean;
+            counts: string;
+            title: string;
+            sub: string;
+            /** @description One map per muscle-linked quality, so switching between them asks nothing more. */
+            maps: {
+                power: components["schemas"]["QualityMap"];
+                strength: components["schemas"]["QualityMap"];
+                hypertrophy: components["schemas"]["QualityMap"];
+                muscular_endurance: components["schemas"]["QualityMap"];
+            };
+            spectrum: components["schemas"]["SpectrumBand"][];
+        };
+        QualityMap: {
+            shapeLine: string;
+            muscles: components["schemas"]["MuscleState"][];
+            zones: components["schemas"]["ZoneFill"][];
+            callouts: components["schemas"]["MapCallout"][];
+            list: {
+                sub: string;
+                target: string;
+                rows: components["schemas"]["MuscleListRow"][];
+            };
+        };
+        MuscleListRow: {
+            muscle: string;
+            /** @description 0 to 3 on the stimulus ramp. */
+            step: number;
+            /** @description Sets in the window, as printed. */
+            value: string;
+            /** @description "recovering", "never", "today" or "4 d ago". */
+            note: string;
+            /** @description Never trained: the note is printed in the accent. */
+            never: boolean;
+        };
+        SpectrumBand: {
+            /** @enum {string} */
+            key: "anaerobic_capacity" | "vo2max" | "endurance";
+            /** @description 0 to 3 on the stimulus ramp; null before anything is logged. */
+            step: number | null;
+            /** @enum {string} */
+            edge: "blank" | "accent" | "none";
+            sub: string;
+            /** @description Endurance only: the sessions at threshold, as printed. */
+            threshold: string | null;
+        };
         AdaptationsRead: {
             date: string;
             coverage: {
@@ -3898,6 +3964,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdaptationsView: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Adaptations view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptationsView"];
                 };
             };
             /** @description A parameter is missing or malformed. */
