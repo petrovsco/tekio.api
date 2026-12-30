@@ -5,7 +5,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { PostgrestClient } from '@supabase/postgrest-js'
 import {
-  KnownError, homeRead, homeView, adaptationsView, adaptationsRead, readinessRead, type ReadRows, type ExposureBout, type MobilityEntry,
+  KnownError, homeRead, homeView, adaptationsView, readinessView, adaptationsRead, readinessRead, type ReadRows, type ExposureBout, type MobilityEntry,
   type NewSportFlags, type SessionPlanPatch,
 } from '@tekio/core'
 import * as rows from '@tekio/db'
@@ -13,7 +13,7 @@ import {
   loadReadRows, saveWeightEntry, updateWeightEntry, deleteWeightEntry, loadOwnWeightSets, ownsRow, ownsRows, type WriteDb,
 } from '@tekio/db'
 import { bearer, tokenUserId, tokenAccepted } from './auth'
-import { homeRoute, adaptationsRoute, readinessRoute, homeViewRoute, adaptationsViewRoute } from './reads'
+import { homeRoute, adaptationsRoute, readinessRoute, homeViewRoute, adaptationsViewRoute, readinessViewRoute } from './reads'
 import { startRoute } from './start'
 import {
   profileRoute, sectionsRoute, sectionShownRoute, lastSyncRoute, requestSyncRoute, syncRunRoute, errorReportRoute,
@@ -126,6 +126,22 @@ export function createApi(config: ApiConfig) {
     const { date } = c.req.valid('query')
     const rows = await rowsFor(c.req.header('authorization'), date)
     return rows ? c.json(adaptationsView(rows, date), 200) : c.json(refused, 401)
+  })
+
+  // Only what the sheet reads loads, not every row: its readings, this week's
+  // sauna and cold, and the profile's method and week start.
+  app.openapi(readinessViewRoute, async c => {
+    const { date } = c.req.valid('query')
+    const loaded = await loadedFor(c.req.header('authorization'), db => Promise.all([
+      rows.loadSleep(db), rows.loadReadinessInputs(db), rows.loadExposure(db, 'sauna_sessions'),
+      rows.loadExposure(db, 'cold_sessions'), rows.loadProfile(db),
+    ]))
+    if (!loaded) return c.json(refused, 401)
+    const [sleep, readinessInputs, sauna, cold, profile] = loaded
+    return c.json(readinessView({
+      sleep, readinessInputs, sauna, cold,
+      readinessMethod: profile.readinessMethod, weekStartDay: profile.weekStartDay,
+    }, date), 200)
   })
 
   app.openapi(adaptationsRoute, async c => {

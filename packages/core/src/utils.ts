@@ -1,6 +1,8 @@
 // The calendar and grouping helpers the reads call, and the one weight every
 // muscle read is denominated in (RFC 0094 step 1). The app's other helpers are
 // in tekio.web's src/lib/utils.ts.
+import type { WeekStartDay } from './types'
+
 
 /** Today's date (YYYY-MM-DD) on the device's own clock. Not `toISOString()`,
  *  which is the UTC date: east of Greenwich it still says yesterday for the
@@ -74,3 +76,14 @@ export function daysBetween(from: string, to: string): number {
  *  See tekio.rfcs/grounding/039-adaptations-read.md#grounding and
  *  tekio.rfcs/rfcs/done/0042-level-3-link-audit.md */
 export const LEVEL_WEIGHT: Record<number, number> = { 1: 1, 2: 0.5, 3: 0 }
+
+/** The date (YYYY-MM-DD) the week containing `s` starts on, the person's
+ *  week start picked in Settings. Day arithmetic in UTC throughout, as in
+ *  tekio.web's own copy, so the boundary does not move with a timezone. */
+export function startOfWeek(s: string, weekStart: WeekStartDay = 'monday'): string {
+  const d = new Date(`${s}T00:00:00Z`)
+  const day = d.getUTCDay() // 0 = Sunday … 6 = Saturday
+  const offset = weekStart === 'monday' ? (day + 6) % 7 : day
+  d.setUTCDate(d.getUTCDate() - offset)
+  return d.toISOString().slice(0, 10)
+}

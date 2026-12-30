@@ -121,7 +121,7 @@ describe('the API reads', () => {
     const { api } = fakeSupabase(LIVE)
     const doc = await (await get(api, '/api/openapi.json')).json()
     expect(Object.keys(doc.paths)).toEqual([
-      '/api/read/home', '/api/view/home', '/api/view/adaptations', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
+      '/api/read/home', '/api/view/home', '/api/view/adaptations', '/api/view/readiness', '/api/read/adaptations', '/api/read/readiness', '/api/start', '/api/weights', '/api/weights/{id}',
       ...['cardio', 'sleep', 'bodyweight', 'donations', 'sauna', 'cold', 'sport', 'mobility'].flatMap(p => [`/api/${p}`, `/api/${p}/{id}`]),
       '/api/readiness/{date}/morning-hrv', '/api/readiness/{date}/check-in',
       '/api/plans/lifts', '/api/plans/lifts/{id}', '/api/plans/sessions', '/api/plans/sessions/{id}',
@@ -156,5 +156,20 @@ describe('Adaptations as it is printed (RFC 0118)', () => {
     expect(Object.keys(view.maps)).toEqual(['power', 'strength', 'hypertrophy', 'muscular_endurance'])
     expect(view.spectrum.map((b: { key: string }) => b.key)).toEqual(['anaerobic_capacity', 'vo2max', 'endurance'])
     expect((await get(fakeSupabase(null).api, `/api/view/adaptations?date=${DATE}`, LIVE)).status).toBe(401)
+  })
+})
+
+describe('The readiness sheet as it is printed (RFC 0118)', () => {
+  it('serves the view from only the rows the sheet reads', async () => {
+    const { api, calls } = fakeSupabase(LIVE)
+    const res = await get(api, `/api/view/readiness?date=${DATE}`, LIVE)
+    expect(res.status).toBe(200)
+    const view = await res.json()
+    expect(view.date).toBe(DATE)
+    expect(view.log.map((r: { step: string }) => r.step)).toEqual(['sauna', 'cold', 'sleep'])
+    const rest = calls.filter(c => c.url.includes('/rest/v1/'))
+    expect(rest.some(c => c.url.includes('/sauna_sessions'))).toBe(true)
+    expect(rest.some(c => c.url.includes('/training_sessions') || c.url.includes('/session_exercises'))).toBe(false)
+    expect((await get(fakeSupabase(null).api, `/api/view/readiness?date=${DATE}`, LIVE)).status).toBe(401)
   })
 })

@@ -92,6 +92,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/view/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The readiness sheet as it is printed: the reading on the person’s normal, the chart and what can be logged. */
+        get: operations["getReadinessView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/read/adaptations": {
         parameters: {
             query?: never;
@@ -3539,6 +3556,65 @@ export interface components {
             /** @description Endurance only: the sessions at threshold, as printed. */
             threshold: string | null;
         };
+        ReadinessView: {
+            date: string;
+            /**
+             * @description The step the sheet opens on: today's typed reading when that is what is missing.
+             * @enum {string}
+             */
+            opensOn: "read" | "morning_hrv" | "check_in";
+            reading: {
+                band: string;
+                from: string;
+                gauge: components["schemas"]["Gauge"];
+                labels: {
+                    value: string;
+                    low: string;
+                    high: string;
+                };
+                lines: string[];
+                source: string;
+                fellBack: string | null;
+            } | null;
+            /** @description Why there is no reading, when there is none. */
+            missing: string | null;
+            notes: string[];
+            trend: {
+                data: components["schemas"]["ReadinessTrend"];
+                words: components["schemas"]["TrendWords"];
+            } | null;
+            footnote: string | null;
+            log: components["schemas"]["ReadinessLogRow"][];
+        };
+        ReadinessTrend: {
+            days: {
+                date: string;
+                single: number | null;
+                read: number | null;
+                printed: number | null;
+            }[];
+            normal: {
+                low: number;
+                high: number;
+            } | null;
+            full: boolean;
+        };
+        TrendWords: {
+            title: string;
+            span: string;
+            singleName: string;
+            lineName: string;
+            bandName: string;
+            unit: string;
+            /** @description HRV: a line over grey dots. Check-in: ink dots, nothing joining them. */
+            dots: boolean;
+        };
+        ReadinessLogRow: {
+            /** @enum {string} */
+            step: "morning_hrv" | "check_in" | "sauna" | "cold" | "sleep";
+            label: string;
+            meta: string;
+        };
         AdaptationsRead: {
             date: string;
             coverage: {
@@ -3569,21 +3645,8 @@ export interface components {
             readiness: components["schemas"]["SystemicReadiness"];
             donation: components["schemas"]["DonationStatus"];
             verdict: components["schemas"]["Verdict"];
-            trend: components["schemas"]["ReadinessTrend"];
+            trend: components["schemas"]["ReadinessTrend"] & (Record<string, never> | null);
         };
-        ReadinessTrend: {
-            days: {
-                date: string;
-                single: number | null;
-                read: number | null;
-                printed: number | null;
-            }[];
-            normal: {
-                low: number;
-                high: number;
-            } | null;
-            full: boolean;
-        } | null;
         StartRows: {
             weights: components["schemas"]["WeightEntry"][];
             bodyweight: components["schemas"]["BodyweightEntry"][];
@@ -4005,6 +4068,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdaptationsView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getReadinessView: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The readiness view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessView"];
                 };
             };
             /** @description A parameter is missing or malformed. */
