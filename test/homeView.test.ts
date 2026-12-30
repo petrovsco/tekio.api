@@ -59,6 +59,8 @@ describe('Home prints one view on every client', () => {
       { id: 'b1', date: '2026-10-19', weight: 70.25 })
     expect(v.folds[0]).toMatchObject({ kind: 'weight', value: '70.3 kg', note: 'yesterday' })
     expect(v.folds[1]).toMatchObject({ kind: 'blood', note: '48 h hold', accent: true })
+    expect(v.folds[1].logNote).toBe('A full donation holds training for 48 h and suppresses aerobic work for ~21 d — it lands on the readiness gate, not on the map.')
+    expect(v.folds[0].logNote).toBeNull()
     expect(v.verdict.text).toBe('Hold. Walk or mobility only.')
     expect(v.readiness.gated).toBe(true)
     expect(v.banner).toContain('48 h acute window')

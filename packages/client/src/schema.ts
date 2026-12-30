@@ -4175,6 +4175,11 @@ export interface components {
             side: "below" | "inside" | "above";
             /** @description The dot's place along the track, 0 to 1. */
             at: number;
+            /** @description Where the person's normal lies on the same track. */
+            normal: {
+                from: number;
+                to: number;
+            };
         } | null;
         DonationStatus: {
             /** @description Days since the last full-blood donation; null = never. */
@@ -4248,6 +4253,11 @@ export interface components {
                 side: "below" | "inside" | "above";
                 /** @description The dot's place along the track, 0 to 1. */
                 at: number;
+                /** @description Where the person's normal lies on the same track. */
+                normal: {
+                    from: number;
+                    to: number;
+                };
             } | null;
             /** @enum {string} */
             tone: "ink" | "mid" | "accent" | "off";
@@ -4291,6 +4301,8 @@ export interface components {
             value: string;
             note: string;
             accent: boolean;
+            /** @description Said where the entry is logged: what it does to the reads. */
+            logNote: string | null;
         };
         AdaptationsView: {
             date: string;
@@ -4307,6 +4319,20 @@ export interface components {
                 muscular_endurance: components["schemas"]["QualityMap"];
             };
             spectrum: components["schemas"]["SpectrumBand"][];
+            /** @description How to train each adaptation: fixed copy, the same on every day. */
+            howTo: {
+                qualities: {
+                    power: components["schemas"]["HowToTrain"];
+                    strength: components["schemas"]["HowToTrain"];
+                    hypertrophy: components["schemas"]["HowToTrain"];
+                    muscular_endurance: components["schemas"]["HowToTrain"];
+                    anaerobic_capacity: components["schemas"]["HowToTrain"];
+                    vo2max: components["schemas"]["HowToTrain"];
+                    endurance: components["schemas"]["HowToTrain"];
+                };
+                principle: string;
+                credit: string;
+            };
         };
         QualityMap: {
             shapeLine: string;
@@ -4340,6 +4366,18 @@ export interface components {
             sub: string;
             /** @description Endurance only: the sessions at threshold, as printed. */
             threshold: string | null;
+        };
+        HowToTrain: {
+            title: string;
+            summary: string;
+            /** @description Load, reps, sets, rest and effort. */
+            rows: {
+                label: string;
+                value: string;
+            }[];
+            cue: string;
+            /** @description What the map does not show about it. */
+            note: string | null;
         };
         ReadinessView: {
             date: string;
@@ -4495,6 +4533,8 @@ export interface components {
                 sport: string[];
                 all: string[];
             };
+            /** @description Said beside a typed average heart rate while nothing can read it. An intervals session’s is never read, so say nothing there. */
+            typedHrNote: string | null;
         };
         CardioSessionRow: {
             /** @enum {string} */
