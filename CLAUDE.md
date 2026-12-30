@@ -218,7 +218,9 @@ prints of a read so no client computes one (`tekio.rfcs/rfcs/0118-views-from-the
 muscle-linked maps in one answer), `GET /api/view/readiness?date` (`readinessView`, the
 readiness sheet, loading only the rows it reads), and Home's two drill-in sheets,
 `GET /api/view/muscle?date&muscle` (`muscleView`) and `GET /api/view/quality?date&quality`
-(`qualityView`); `GET /api/start`, every row the
+(`qualityView`), and Cardio's history,
+`GET /api/view/cardio?date` (`cardioView`), and chart, `GET /api/view/cardio/progress?date&lens&filter`
+(`cardioProgressView`, every time frame in one answer); `GET /api/start`, every row the
 web app opens with in one answer; and the capture routes:
 `POST /api/weights` and `PATCH`/`DELETE /api/weights/{id}`, for each other log
 (`cardio`, `sport`, `sleep`, `sauna`, `cold`, `bodyweight`, `donations`, `mobility`)

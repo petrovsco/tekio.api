@@ -53,6 +53,9 @@ export function groupBy<T, V = T>(
   return out
 }
 
+/** The distinct values of `xs`, sorted. */
+export const uniqSorted = (xs: string[]): string[] => [...new Set(xs)].sort()
+
 const DAY_MS = 86400000
 
 /** Whole days from `from` to `to` (both YYYY-MM-DD; positive when to > from).

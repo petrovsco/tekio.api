@@ -5,13 +5,14 @@
 // check the other direction, that nothing a read returns goes undescribed.
 import { z } from '@hono/zod-openapi'
 import {
-  MUSCLE_QUALITIES, READINESS_METHODS, type Adaptation, type AdaptationSummary, type MuscleStatusRow,
+  CARDIO_LENSES, MUSCLE_QUALITIES, READINESS_METHODS, TIME_FRAMES, type Adaptation, type AdaptationSummary, type MuscleStatusRow,
   type MuscleState, type QualityState, type SystemicReadiness, type DonationStatus, type FusedVerdict,
   type ReadinessTrend, type TargetShape, type HomeRead, type AdaptationsRead, type ReadinessRead,
   type Gauge, type HomeView, type GateColumn, type MapCallout, type QualityTile, type FoldTile, type ZoneFill,
   type AdaptationsView, type QualityMap, type MuscleListRow, type SpectrumBand,
   type ReadinessView, type ReadinessLogRow, type TrendWords,
   type MuscleView, type MuscleDimension, type MuscleWeek, type QualityMixItem, type QualityView, type QualitySessionRow,
+  type CardioView, type CardioSessionRow, type CardioProgressView, type CardioFrame, type CardioPoint,
 } from '@tekio/core'
 
 export const ADAPTATIONS = [
@@ -366,3 +367,59 @@ export const QualityViewBody: z.ZodType<QualityView> = z.object({
   last: z.object({ label: z.string(), row: QualitySessionRowShape }).nullable()
     .openapi({ description: 'With an empty window: the newest session that ever credited it.' }),
 }).openapi('QualityView')
+
+const CardioSessionRowShape: z.ZodType<CardioSessionRow> = z.object({
+  kind: z.enum(['cardio', 'sport']),
+  id: z.string().openapi({ description: 'The log entry the row opens.' }),
+  date: z.string(),
+  day: z.string().openapi({ description: 'The date as printed.' }),
+  name: z.string(),
+  labels: z.array(z.string()).openapi({ description: 'Beside the name.' }),
+  marks: z.array(z.string()).openapi({ description: 'On a line of their own, with the rating.' }),
+  rating: z.number().int().min(1).max(5).nullable(),
+  facts: z.string().nullable(),
+  effect: z.string().nullable().openapi({ description: 'The tracker’s own word and its two effects.' }),
+  people: z.array(z.string()),
+  notes: z.string().nullable(),
+}).openapi('CardioSessionRow')
+
+export const CardioViewBody: z.ZodType<CardioView> = z.object({
+  date: z.string(),
+  sessions: z.array(CardioSessionRowShape).openapi({ description: 'Cardio and sport together, newest first.' }),
+  names: z.object({ cardio: z.array(z.string()), sport: z.array(z.string()), all: z.array(z.string()) })
+    .openapi({ description: 'The names a list can be narrowed to, for each lens.' }),
+}).openapi('CardioView')
+
+const CardioPointShape: z.ZodType<CardioPoint> = z.object({
+  key: z.string(),
+  label: z.string().openapi({ description: 'The axis label.' }),
+  title: z.string().openapi({ description: 'The point’s own heading.' }),
+  duration: z.number().nullable().openapi({ description: 'Minutes; null when not logged, 0 in an empty week or month.' }),
+  second: z.number().nullable().openapi({ description: 'The second line’s value; null is a hole.' }),
+  lone: z.boolean().openapi({ description: 'No neighbour to join on the second line: draw a dot.' }),
+}).openapi('CardioPoint')
+
+const CardioFrameShape: z.ZodType<CardioFrame> = z.object({
+  frame: z.enum(TIME_FRAMES),
+  grain: z.enum(['session', 'week', 'month']).openapi({ description: 'What a point is. Per session the lines bridge a hole; summed, a hole stays one.' }),
+  points: z.array(CardioPointShape),
+  hasSecond: z.boolean(),
+  empty: z.string().nullable().openapi({ description: 'Said in the chart’s place.' }),
+}).openapi('CardioFrame')
+
+export const CardioProgressBody: z.ZodType<CardioProgressView> = z.object({
+  date: z.string(),
+  lens: z.enum(CARDIO_LENSES),
+  filter: z.string(),
+  filters: z.array(z.string()),
+  second: z.object({ kind: z.enum(['pace', 'avgHr']), label: z.string() }),
+  frames: z.array(CardioFrameShape),
+  record: z.object({
+    competitors: z.array(z.string()),
+    results: z.array(z.object({
+      competitor: z.string().nullable().openapi({ description: 'Null is against anyone.' }),
+      frame: z.enum(TIME_FRAMES),
+      win: z.number().int(), loss: z.number().int(), tie: z.number().int(),
+    }).openapi('CardioResult')),
+  }).nullable().openapi({ description: 'For one sport that tracks an opponent.' }),
+}).openapi('CardioProgressView')
