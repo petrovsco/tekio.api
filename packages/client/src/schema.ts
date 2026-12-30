@@ -109,6 +109,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/view/muscle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One muscle’s sheet as it is printed: the verdict, stimulus and recovery, six weeks, what fed it and its quality mix. */
+        get: operations["getMuscleView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/view/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One whole-body quality’s sheet as it is printed: the sessions that credited it. */
+        get: operations["getQualityView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/read/adaptations": {
         parameters: {
             query?: never;
@@ -3615,6 +3649,91 @@ export interface components {
             label: string;
             meta: string;
         };
+        MuscleView: {
+            date: string;
+            muscle: string;
+            verdict: {
+                /**
+                 * @description What the client draws; `untrained` and `gap` ask for work and read inverted.
+                 * @enum {string}
+                 */
+                standing: "untrained" | "recovering" | "over" | "gap" | "close";
+                text: string;
+                sub: string;
+            };
+            stimulus: components["schemas"]["MuscleDimension"];
+            recovery: components["schemas"]["MuscleDimension"];
+            weeks: {
+                title: string;
+                target: string;
+                bars: components["schemas"]["MuscleWeek"][];
+            };
+            fedBy: {
+                exercise: string;
+                sets: string;
+            }[];
+            /** @description Said in the list’s place when it is empty. */
+            fedByNone: string;
+            mix: {
+                title: string;
+                items: components["schemas"]["QualityMixItem"][];
+            };
+        };
+        MuscleDimension: {
+            value: string;
+            unit: string;
+            /** @description The bar, out of 100. */
+            pct: number;
+            note: string;
+        };
+        MuscleWeek: {
+            /** @description 'w1' is the oldest. */
+            label: string;
+            value: string;
+            /** @description The bar’s height as a share of the chart’s. */
+            share: number;
+            /**
+             * @description Against the weekly target.
+             * @enum {string}
+             */
+            tone: "none" | "under" | "met";
+        };
+        QualityMixItem: {
+            /** @enum {string} */
+            key: "strength" | "hypertrophy" | "muscular_endurance" | "power";
+            label: string;
+            value: string;
+            /** @description Printed after the value: '/20', '/4 sess'. */
+            of: string;
+            pct: number;
+            step: number;
+            none: boolean;
+        };
+        QualityView: {
+            date: string;
+            /** @enum {string} */
+            quality: "anaerobic_capacity" | "vo2max" | "endurance";
+            eyebrow: string;
+            title: string;
+            sub: string | null;
+            rows: components["schemas"]["QualitySessionRow"][];
+            /** @description With an empty window: the newest session that ever credited it. */
+            last: {
+                label: string;
+                row: components["schemas"]["QualitySessionRow"];
+            } | null;
+        };
+        QualitySessionRow: {
+            /** @enum {string} */
+            kind: "cardio" | "sport";
+            /** @description The log entry the row opens. */
+            id: string;
+            name: string;
+            facts: string;
+            /** @description The other qualities it credited. */
+            also: string | null;
+            day: string;
+        };
         AdaptationsRead: {
             date: string;
             coverage: {
@@ -4109,6 +4228,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadinessView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMuscleView: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+                /** @description The muscle’s name, as the Home view’s map names it. */
+                muscle: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The muscle view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MuscleView"];
+                };
+            };
+            /** @description A parameter is missing or malformed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such muscle. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getQualityView: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day, YYYY-MM-DD. */
+                date: string;
+                quality: "anaerobic_capacity" | "vo2max" | "endurance";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quality view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityView"];
                 };
             };
             /** @description A parameter is missing or malformed. */

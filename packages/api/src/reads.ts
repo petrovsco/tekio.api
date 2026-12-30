@@ -3,8 +3,11 @@
 // and cannot know it, so the client always says.
 import { createRoute, z } from '@hono/zod-openapi'
 import { MUSCLE_QUALITIES } from '@tekio/core'
-import { DateQuery, json, failures } from './schemas'
-import { HomeBody, AdaptationsBody, ReadinessBody, HomeViewBody, AdaptationsViewBody, ReadinessViewBody } from './readShapes'
+import { DateQuery, ErrorBody, json, failures } from './schemas'
+import {
+  HomeBody, AdaptationsBody, ReadinessBody, HomeViewBody, AdaptationsViewBody, ReadinessViewBody,
+  MuscleViewBody, QualityViewBody, WholeBody,
+} from './readShapes'
 
 export const homeRoute = createRoute({
   method: 'get', path: '/read/home', security: [{ bearer: [] }],
@@ -59,4 +62,23 @@ export const readinessViewRoute = createRoute({
   summary: 'The readiness sheet as it is printed: the reading on the person’s normal, the chart and what can be logged.',
   request: { query: z.object({ date: DateQuery }) },
   responses: { 200: json('The readiness view.', ReadinessViewBody), ...failures },
+})
+
+export const muscleViewRoute = createRoute({
+  method: 'get', path: '/view/muscle', security: [{ bearer: [] }], operationId: 'getMuscleView',
+  summary: 'One muscle’s sheet as it is printed: the verdict, stimulus and recovery, six weeks, what fed it and its quality mix.',
+  request: {
+    query: z.object({
+      date: DateQuery,
+      muscle: z.string().min(1).openapi({ description: 'The muscle’s name, as the Home view’s map names it.', example: 'Chest' }),
+    }),
+  },
+  responses: { 200: json('The muscle view.', MuscleViewBody), ...failures, 404: json('No such muscle.', ErrorBody) },
+})
+
+export const qualityViewRoute = createRoute({
+  method: 'get', path: '/view/quality', security: [{ bearer: [] }], operationId: 'getQualityView',
+  summary: 'One whole-body quality’s sheet as it is printed: the sessions that credited it.',
+  request: { query: z.object({ date: DateQuery, quality: WholeBody }) },
+  responses: { 200: json('The quality view.', QualityViewBody), ...failures },
 })
