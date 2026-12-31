@@ -179,18 +179,22 @@ Without the token the function logs a warning and starts nothing, and the
 GitHub cron fallback is all that runs.
 
 **Backfill / dry run.** The activity workflow's *Run workflow* button takes
-five inputs — `days` (how far back), `kinds` (`cardio,sport`, or one of them),
-`dry_run` (print the plan, write nothing), `dump` (also upload the raw
-activity list as an artifact) and `catalogue` (also upload Garmin's
-activity-type catalogue). From a terminal:
+four inputs — `days` (how far back), `kinds` (`cardio,sport`, or one of them),
+`dry_run` (say how many rows it would write, write nothing) and `catalogue`
+(upload Garmin's activity-type catalogue). From a terminal:
 
 ```bash
-# see what a two-year sport backfill would do
 gh workflow run garmin-activity-sync.yml -f days=730 -f kinds=sport -f dry_run=true
 gh run watch   # then read the log
 # do it
 gh workflow run garmin-activity-sync.yml -f days=730 -f kinds=sport
 ```
+
+**What a run says.** GitHub's log of a run belongs to the repository, so it says
+how many and never what: no day, sport, reading or name (`detail` in
+[garmin_auth.py](garmin_auth.py)). The same script run by hand, with the
+variables from step 2 set, prints every line. A run by hand renews the same
+token, so it never overlaps a workflow's.
 
 The sleep workflow takes one input, `days` (trailing nights, default 3), for
 the same purpose: `gh workflow run garmin-sleep-sync.yml -f days=17` refills a
@@ -198,20 +202,18 @@ gap after the sync has been down.
 
 A cardio backfill is the same shape (`kinds=cardio`): a run logged by hand
 before the sync existed is claimed by the Garmin activity on that date, not
-doubled, and the dry run lists every claim with the columns it would fill.
+doubled, and a dry run by hand lists every claim with the columns it would fill.
 The cardio history was backfilled this way on 2026-09-06 (`days=3650`,
 roadmap 054): 220 activities back to 2023-05-13, two manual runs claimed.
 
-**Studying the history.** `dump=true` writes everything Garmin returned for
-the window — every activity type, every field — to `garmin-activities.json`
-and uploads it as the `garmin-activities` artifact (kept 90 days). Download it
-into the gitignored `scripts/garmin-sync/dumps/` folder; it is personal data,
-never source:
+**Studying the history.** With `DUMP_PATH` set, a run by hand writes everything
+Garmin returned for the window — every activity type, every field — to that
+file. Keep it in the gitignored `scripts/garmin-sync/dumps/` folder; it is
+personal data, never source:
 
 ```bash
-gh workflow run garmin-activity-sync.yml -f days=5000 -f dry_run=true -f dump=true
-gh run watch
-gh run download <run id> -n garmin-activities -D scripts/garmin-sync/dumps/
+SYNC_DAYS=5000 DRY_RUN=true DUMP_PATH=scripts/garmin-sync/dumps/all.json \
+  python3 scripts/garmin-sync/sync_activities.py
 ```
 
 ## Troubleshooting

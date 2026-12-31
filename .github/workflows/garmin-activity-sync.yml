@@ -26,11 +26,7 @@ on:
         description: 'Which activities: cardio,sport (or just one)'
         default: 'cardio,sport'
       dry_run:
-        description: 'Print the plan and the unmapped activity types; write nothing'
-        type: boolean
-        default: false
-      dump:
-        description: 'Also upload the raw activity list (every type, every field) as an artifact'
+        description: 'Say how many rows it would write; write nothing'
         type: boolean
         default: false
       catalogue:
@@ -68,7 +64,6 @@ jobs:
           SYNC_DAYS: ${{ inputs.days || '7' }}
           SYNC_KINDS: ${{ inputs.kinds || 'cardio,sport' }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
-          DUMP_PATH: ${{ inputs.dump && 'garmin-activities.json' || '' }}
           CATALOGUE_PATH: ${{ inputs.catalogue && 'garmin-activity-types.json' || '' }}
 
       # Closes the run for the app's "Garmin · 08:02" line on Home (RFC 0110).
@@ -80,16 +75,6 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           TEKIO_USER_ID: ${{ secrets.TEKIO_USER_ID }}
           JOB_STATUS: ${{ job.status }}
-
-      # Only on a manual run that asked for it. Fetch it with
-      #   gh run download <run id> -n garmin-activities -D scripts/garmin-sync/dumps/
-      # (that folder is gitignored — the dump is personal data, not source).
-      - if: ${{ inputs.dump }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: garmin-activities
-          path: garmin-activities.json
-          retention-days: 90
 
       # Garmin's product catalogue, not personal data — it is committed once
       # decided (scripts/garmin-sync/activity_types.json, RFC 0073).
