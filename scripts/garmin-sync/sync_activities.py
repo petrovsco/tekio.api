@@ -48,9 +48,8 @@ Env vars:
   DRY_RUN                     true → fetch and print the plan, write nothing. Also
                               lists any activity type the catalogue lacks.
   DUMP_PATH                   if set, write the raw activity list Garmin returned
-                              (every type, every field) to this JSON file. The
-                              workflow uploads it as an artifact, so the history
-                              can be studied locally without any secret leaving CI.
+                              (every type, every field) to this JSON file. Only by
+                              hand: no workflow sets it, the file is personal data.
   CATALOGUE_PATH              if set, also write Garmin's whole activity-type
                               catalogue (get_activity_types) to this JSON file —
                               the list activity_types.json is decided from (RFC 0073).
@@ -67,7 +66,7 @@ from pathlib import Path
 
 import requests
 
-from garmin_auth import as_int, env, garmin_client, rest_check, rest_headers, rest_url
+from garmin_auth import as_int, detail, env, garmin_client, rest_check, rest_headers, rest_url
 
 # Every Garmin activity type, decided once (RFC 0073): activity_types.json holds
 # Garmin's whole catalogue, each entry carrying exactly one of `cardio` (the
@@ -484,7 +483,7 @@ def create_sport_type(user_id: str, name: str) -> str:
               "has_competitor": False, "has_teammate": False},
         timeout=30,
     )
-    rest_check(resp, f"sport_types insert ({name})")
+    rest_check(resp, "sport_types insert")
     return resp.json()[0]["id"]
 
 
@@ -505,7 +504,7 @@ def apply_sport_plan(user_id: str, plan: dict, types: dict[str, str]) -> None:
         key = name.strip().lower()
         if key not in types:
             types[key] = create_sport_type(user_id, name)
-            print(f"  created sport type {name}")
+            detail(f"  created sport type {name}")
         row["sport_type_id"] = types[key]
         rows.append(row)
     if rows:
@@ -531,7 +530,7 @@ def print_unmapped_inventory(unmapped: dict[str, list[dict]], existing: list[dic
         if name:
             manual_by_date.setdefault(r["session_date"], []).append(name)
 
-    print("Unmapped activity types, against the hand-logged sport rows:")
+    detail("Unmapped activity types, against the hand-logged sport rows:")
     for key, acts in sorted(unmapped.items(), key=lambda kv: -len(kv[1])):
         dated = [(b[1], b[2], a.get("activityName") or "") for a in acts if (b := _basics(a))]
         dated.sort()
@@ -541,10 +540,10 @@ def print_unmapped_inventory(unmapped: dict[str, list[dict]], existing: list[dic
         for d, _, _ in dated:
             overlap.update(manual_by_date.get(d, []))
         same_day = (", same day as manual " + ", ".join(f"{n} ×{c}" for n, c in overlap.most_common())) if overlap else ""
-        print(f"  {key} ×{len(dated)}: {dated[0][0]}..{dated[-1][0]}{same_day}")
+        detail(f"  {key} ×{len(dated)}: {dated[0][0]}..{dated[-1][0]}{same_day}")
         if len(dated) <= 5:
             for d, mins, name in dated:
-                print(f"    {d} {mins}min {name}".rstrip())
+                detail(f"    {d} {mins}min {name}".rstrip())
 
 
 # ── main ───────────────────────────────────────────────────────────────────────
@@ -565,7 +564,7 @@ def main() -> None:
     # Everything needing Garmin happens inside the block; leaving it saves the
     # rotated token, so a later Supabase failure can't cost us the credential.
     with garmin_client() as client:
-        print(f"Logged in as {client.display_name}")
+        print("Logged in to Garmin.")
         activities = client.get_activities_by_date(start.isoformat(), end.isoformat()) or []
         catalogue_path = os.getenv("CATALOGUE_PATH", "").strip()
         if catalogue_path:
@@ -597,15 +596,15 @@ def main() -> None:
         else:
             unmapped.setdefault(key or "(no typeKey)", []).append(act)
     if decided:
-        print("Skipped by decision: " + ", ".join(f"{k} ×{n}" for k, n in decided.most_common()))
+        detail("Skipped by decision: " + ", ".join(f"{k} ×{n}" for k, n in decided.most_common()))
     if unmapped:
         counts = sorted(unmapped.items(), key=lambda kv: -len(kv[1]))
         listed = ", ".join(f"{k} ×{len(v)}" for k, v in counts)
-        print("Skipped, no mapping: " + listed)
+        detail("Skipped, no mapping: " + listed)
         # Every catalogued type is decided, so this means Garmin has added a type
         # since the pull. A warning, not a failure: the rest of the run is good.
         # It shows on the Actions page; decide the type in activity_types.json.
-        print(f"::warning title=Garmin activity type not in the catalogue::{listed} — "
+        print(f"::warning title=Garmin activity type not in the catalogue::{', '.join(unmapped)} — "
               "re-pull the catalogue and decide it in scripts/garmin-sync/activity_types.json (RFC 0073)")
 
     if "cardio" in kinds:
@@ -614,11 +613,11 @@ def main() -> None:
         else:
             plan = plan_cardio(user_id, cardio_acts, fetch_cardio_state(user_id))
             for label in plan["skipped"]:
-                print(f"  {label} — already synced")
+                detail(f"  {label} — already synced")
             for _, _, label in plan["claimed"]:
-                print(f"  {label}")
+                detail(f"  {label}")
             for row in plan["inserted"]:
-                print(f"  {_cardio_label(row)} → new row")
+                detail(f"  {_cardio_label(row)} → new row")
             if dry_run:
                 print(f"Would write cardio: {_summary(plan)}.")
             else:
@@ -634,12 +633,12 @@ def main() -> None:
             return
         plan = plan_sport(user_id, sport_acts, existing)
         for label in plan["skipped"]:
-            print(f"  {label} — already synced")
+            detail(f"  {label} — already synced")
         for _, _, label in plan["backfilled"] + plan["claimed"]:
-            print(f"  {label}")
+            detail(f"  {label}")
         for row in plan["inserted"]:
             new_type = "" if row["sport_name"].lower() in types else " (new sport type)"
-            print(f"  {_sport_label(row)} → new row{new_type}")
+            detail(f"  {_sport_label(row)} → new row{new_type}")
         if dry_run:
             print(f"Would write sport: {_summary(plan)}.")
         else:

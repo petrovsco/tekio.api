@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 
 import requests
 
-from garmin_auth import env, rest_headers, rest_url
+from garmin_auth import env, rest_headers, rest_url, why
 
 
 def main() -> None:
@@ -45,7 +45,7 @@ def main() -> None:
     if resp.ok:
         print(f"Recorded the run as {status}.")
     else:
-        print(f"::warning title=Sync run not recorded::{resp.status_code} {resp.text}")
+        print(f"::warning title=Sync run not recorded::{why(resp)}")
 
 
 if __name__ == "__main__":

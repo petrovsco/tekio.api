@@ -24,7 +24,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import requests
 
-from garmin_auth import as_int, env, garmin_client, rest_check, rest_headers, rest_url
+from garmin_auth import as_int, detail, env, garmin_client, rest_check, rest_headers, rest_url
 
 
 def _time_of_day(epoch_ms_local: int | None) -> str | None:
@@ -89,13 +89,13 @@ def main() -> None:
     # Everything needing Garmin happens inside the block; leaving it saves the
     # rotated token, so a later Supabase failure can't cost us the credential.
     with garmin_client() as client:
-        print(f"Logged in as {client.display_name}")
+        print("Logged in to Garmin.")
         for i in range(days):
             cdate = (date.today() - timedelta(days=i)).isoformat()
             row = extract_row(user_id, client.get_sleep_data(cdate))
             if row:
                 score = row.get("sleep_score", "—")
-                print(f"  {row['log_date']}: {row['duration_hours']}h, score {score}")
+                detail(f"  {row['log_date']}: {row['duration_hours']}h, score {score}")
                 rows.append(row)
 
     if not rows:
