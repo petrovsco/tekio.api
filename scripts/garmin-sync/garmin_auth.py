@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Token-persisting Garmin login, shared by sync_sleep.py and sync_activities.py,
 plus the Supabase REST vocabulary all three of them speak (`env`, `rest_url`,
-`rest_headers`, `rest_check`, `as_int`).
+`rest_headers`, `rest_check`, `as_int`) and what a run may say (`detail`).
 
 The DI access token lives about an hour and is renewed with a refresh token that
 Garmin **rotates on every use** — the old refresh token dies the moment the new
@@ -76,11 +76,29 @@ def rest_headers(prefer: str | None = None) -> dict[str, str]:
     return h
 
 
+def detail(line: str) -> None:
+    """Prints what a run found about the person: a day, a sport, a reading, a name.
+    Only where the script is run by hand. GitHub's log of a run belongs to the
+    repository, so there a run says how many and never what."""
+    if not os.getenv("GITHUB_ACTIONS"):
+        print(line)
+
+
+def why(resp: requests.Response) -> str:
+    """Why Supabase refused a call. Postgres puts the refused row's values in
+    `details`, so only its code and message go into a log."""
+    try:
+        said = resp.json()
+        return f"{resp.status_code}: {said.get('code')} {said.get('message')}"
+    except (ValueError, AttributeError):
+        return str(resp.status_code)
+
+
 def rest_check(resp: requests.Response, what: str) -> None:
     """Abort on a failed call. Deliberately fatal: half a sync is worse than
     none, because the next run's `days` window may no longer reach the gap."""
     if not resp.ok:
-        sys.exit(f"Supabase {what} failed ({resp.status_code}): {resp.text}")
+        sys.exit(f"Supabase {what} failed ({why(resp)})")
 
 
 def as_int(v) -> int | None:
@@ -105,7 +123,7 @@ def _load_stored() -> str | None:
     if not resp.ok:
         # Not fatal — GARMIN_TOKENSTORE can still carry this run. Say it loudly
         # anyway: without the write-back the token dies again after one refresh.
-        print(f"WARNING: could not read the stored token ({resp.status_code}): {resp.text}")
+        print(f"WARNING: could not read the stored token ({why(resp)})")
         return None
     rows = resp.json() or []
     _persisted = rows[0]["token"] if rows else None
@@ -142,7 +160,7 @@ def _persist(path: str) -> None:
     if not resp.ok:
         # Loud: the rotated token is now the only working one and it is about to
         # be lost, so the next run would start from a dead one.
-        print(f"ERROR: failed to save the rotated token ({resp.status_code}): {resp.text}")
+        print(f"ERROR: failed to save the rotated token ({why(resp)})")
         return
     _persisted = blob
     print(f"  saved the rotated token to Supabase — {describe(blob)}")
