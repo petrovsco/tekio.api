@@ -29,6 +29,8 @@ function fakeSupabase({ runs = [RUN], limitReached = false } = {}) {
     if (path === 'rpc/request_garmin_sync') {
       return limitReached ? json({ code: 'P0001', message: 'One sync an hour.' }, 400) : json({ ...RUN, status: 'requested', finished_at: null })
     }
+    // They have agreed to keeping health data; test/healthConsent.test.ts is about when not.
+    if (path === 'health_consents') return json({ given_at: '2026-10-01T08:00:00Z' })
     if (path === 'sync_runs') {
       const id = url.match(/[?&]id=eq\.(\d+)/)?.[1]
       const found = runs.filter(r => !id || String(r.id) === id)

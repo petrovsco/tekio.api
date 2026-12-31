@@ -179,6 +179,17 @@ login adopted rows written before accounts, else the login's own id. Until the l
 at a release sweep, the old open policies still stand beside the owner policies, because
 the build on `master` signs nobody in.
 
+### Health data waits for a yes
+
+Heart rate, HRV, sleep, body weight, sauna, cold, blood donations and the morning
+check-in are health data (`tekio.rfcs/rfcs/0120-privacy-policy.md`). A route that writes any
+answers 403 `CONSENT_NEEDED` until the person has agreed to the words in
+[healthConsent.ts](packages/core/src/healthConsent.ts); the client shows them, sends the yes to
+`PUT /api/consent/health` and repeats its call ([packages/api/src/consent.ts](packages/api/src/consent.ts)).
+Cardio and sport ask only when a heart rate is sent. **A new health table, column or route joins
+three places**: the check in `consent.ts`, the erasing in the database function
+`withdraw_health_consent`, and the words. A new `version` of the words asks everyone again.
+
 ### The reads (`packages/core/`)
 
 The product's reads live in an npm workspace package, `@tekio/core`

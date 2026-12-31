@@ -66,7 +66,7 @@ from pathlib import Path
 
 import requests
 
-from garmin_auth import as_int, detail, env, garmin_client, rest_check, rest_headers, rest_url
+from garmin_auth import as_int, detail, env, garmin_client, rest_check, rest_headers, rest_url, stop_if_consent_ended
 
 # Every Garmin activity type, decided once (RFC 0073): activity_types.json holds
 # Garmin's whole catalogue, each entry carrying exactly one of `cardio` (the
@@ -558,6 +558,7 @@ def main() -> None:
     dry_run = os.getenv("DRY_RUN", "").strip().lower() in ("1", "true", "yes")
     if dry_run:
         print("DRY RUN — nothing will be written.")
+    stop_if_consent_ended()
 
     end = date.today()
     start = end - timedelta(days=days - 1)

@@ -19,6 +19,7 @@ function api() {
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
     if (url.includes('/auth/v1/user')) return new Headers(init?.headers).get('authorization') === `Bearer ${LIVE}` ? json({ id: 'login-1' }) : json({}, 401)
     if (url.includes('/bodyweight_logs')) return json({ id: 'bw-1', log_date: DATE, weight: 80.5 }, 201)
+    if (url.includes('/health_consents')) return json({ given_at: '2026-10-01T08:00:00Z' })
     if (url.includes('/user_profiles')) return json({ readiness_method: null })
     return json([])
   }
