@@ -93,6 +93,18 @@
           "devices"
         ]
       },
+      "SentCode": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What the code is answered with."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "HomeRead": {
         "type": "object",
         "properties": {
@@ -4820,6 +4832,16 @@
               }
             }
           },
+          "409": {
+            "description": "EMAIL_TAKEN: an account was moved away from this address in the last 7 days, and can still come back to it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
           "410": {
             "description": "CODE_ENDED",
             "content": {
@@ -5044,6 +5066,47 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Delete the account and everything in it, at once and for good.",
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FRESH_SIGN_IN_NEEDED: ask “Is it you?” with a code to the account’s address, then ask for this again. Or NOT_ALLOWED, as elsewhere.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/auth/v1/account/sessions/{id}": {
@@ -5122,6 +5185,472 @@
           },
           "403": {
             "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/account/confirm": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "“Is it you?”: email a code to the account’s own address.",
+        "responses": {
+          "200": {
+            "description": "Sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentCode"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_CODES, with the seconds to wait.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "EMAIL_NOT_SENT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/account/confirm/{id}": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Answer it. For 10 minutes from now the account can be changed on this device.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "8 digits; spaces and dashes do not matter."
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "It is them."
+          },
+          "400": {
+            "description": "WRONG_CODE, with the tries left.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CODE_ENDED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/account/email": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Email a code to the address the account should move to.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 320
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentCode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "EMAIL_NOT_VALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FRESH_SIGN_IN_NEEDED: ask “Is it you?” with a code to the account’s address, then ask for this again. Or NOT_ALLOWED, as elsewhere.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EMAIL_TAKEN: it is the account’s address already.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_CODES, with the seconds to wait.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "EMAIL_NOT_SENT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/account/email/{id}": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Answer it: the account moves to that address, every other device is signed out, and the old address is told, with a way to take it back.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "8 digits; spaces and dashes do not matter."
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Moved."
+          },
+          "400": {
+            "description": "WRONG_CODE, with the tries left.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EMAIL_TAKEN: another account has the address, or had it in the last 7 days.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "CODE_ENDED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "EMAIL_NOT_SENT: the old address could not be told, so nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/undo": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "“It was not me”, from the link in an email: takes that change back with every later one, and signs every device out.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "What stands after the # in the link."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Taken back.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "email": {
+                      "type": "string",
+                      "description": "The address the account has from now on, where the link was sent."
+                    }
+                  },
+                  "required": [
+                    "email"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "UNDO_ENDED: used already, or older than 7 days.",
             "content": {
               "application/json": {
                 "schema": {

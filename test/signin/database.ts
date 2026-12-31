@@ -30,17 +30,24 @@ export async function startDatabase() {
       await new Promise(r => setTimeout(r, 250))
     }
   }
-  const file = readdirSync('supabase/migrations').find(f => f.endsWith('_sign_in.sql'))!
   await root.unsafe('drop schema if exists signin cascade')
-  await root.unsafe(readFileSync(`supabase/migrations/${file}`, 'utf8'))
+  for (const file of readdirSync('supabase/migrations').filter(f => /_sign_in(_\w+)?\.sql$/.test(f)).sort()) {
+    await root.unsafe(readFileSync(`supabase/migrations/${file}`, 'utf8'))
+  }
   await root.unsafe(`alter role signin_service with password 'test'`)
   const service = new URL(url)
   service.username = 'signin_service'
   service.password = 'test'
-  const sql = postgres(service.href, { max: 20, fetch_types: false })
+  const sql = postgres(service.href, { max: 4, fetch_types: false })
   return {
-    /** As the API connects. */
+    /** As the sign-in's own role. */
     sql,
+    /** As the API connects: one connection to a request, so a call that waits
+     *  for a second one inside its transaction hangs here too. */
+    async connect<T>(use: (sql: postgres.Sql) => Promise<T>): Promise<T> {
+      const one = postgres(service.href, { max: 1, fetch_types: false })
+      try { return await use(one) } finally { await one.end({ timeout: 1 }) }
+    },
     /** As the owner, to look and to turn the clock back. */
     root,
     async stop() {

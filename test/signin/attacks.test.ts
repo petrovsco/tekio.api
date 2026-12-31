@@ -5,7 +5,7 @@ import { createApi } from '@tekio/api'
 import { databaseTokens, readSettings } from '@tekio/signin'
 import { hasDatabase, startDatabase } from './database'
 
-// RFC 0119 step 1: what somebody would try against the sign-in, through its
+// RFC 0119: what somebody would try against the sign-in, through its
 // real routes and a real PostgreSQL. Each must fail to get through. Every
 // address, key and place here is invented.
 
@@ -36,7 +36,7 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
       settings: readSettings(raw),
       send: async m => { if (!mailWorks) throw new Error('down'); mails.push(m) },
       addressHeader: 'x-test-address',
-      database: use => { if (!databaseWorks) return Promise.reject(new Error('down')); return use(db.sql) },
+      database: use => { if (!databaseWorks) return Promise.reject(new Error('down')); return db.connect(use) },
     },
   })
 
@@ -509,6 +509,387 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
       expect(r.text).not.toContain('tk')
       await nextDay()
       expect((await d.ask('POST', '/auth/v1/session/renew')).text).toBe('{}')
+    })
+  })
+
+  /** Past the 10 minutes a proof lasts, and the minute between two codes. */
+  const aWhileLater = async () => {
+    await db.root`update signin.session set proven_at = proven_at - interval '11 minutes'`
+    await db.root`update signin.email_challenge set created_at = created_at - interval '2 minutes'`
+  }
+  const undoKey = (m = mails.at(-1)!) => m.text.match(/https:\/\/app\.test\/undo#(\S+)/)![1]
+  const press = (key: string) => new Device().ask('POST', '/auth/v1/undo', { key })
+  const accountOf = async (d: Device) => (await d.session()).json.userId as string
+  /** "Is it you?", answered from the mailbox. */
+  const itIsMe = async (d: Device) => {
+    const { json } = await d.ask('POST', '/auth/v1/account/confirm')
+    return d.ask('POST', `/auth/v1/account/confirm/${json.id}`, { code: lastCode() })
+  }
+  /** Moves the account, and returns the last answer. The code comes before the
+   *  email to the old address. */
+  const move = async (d: Device, email: string) => {
+    const { json } = await d.ask('POST', '/auth/v1/account/email', { email })
+    return d.ask('POST', `/auth/v1/account/email/${json.id}`, { code: lastCode() })
+  }
+
+  describe('“Is it you?”', () => {
+    it('is asked before the account is changed, and before any code goes out', async () => {
+      const d = new Device()
+      await d.signIn(someone())
+      const id = await accountOf(d)
+      await aWhileLater()
+      mails = []
+      for (const r of [await d.ask('POST', '/auth/v1/account/email', { email: someone() }), await d.ask('DELETE', '/auth/v1/account')]) {
+        expect([r.status, r.json.code]).toEqual([403, 'FRESH_SIGN_IN_NEEDED'])
+      }
+      expect(mails).toHaveLength(0)
+      expect((await itIsMe(d)).status).toBe(204)
+      expect((await d.ask('POST', '/auth/v1/account/email', { email: someone() })).status).toBe(200)
+      expect(await accountOf(d)).toBe(id)
+      await aWhileLater()
+      expect((await d.ask('DELETE', '/auth/v1/account')).json.code).toBe('FRESH_SIGN_IN_NEEDED')
+    })
+
+    it('sends its code to the account’s address, whatever the request says', async () => {
+      const email = someone()
+      const d = new Device()
+      await d.signIn(email)
+      await aWhileLater()
+      await d.ask('POST', '/auth/v1/account/confirm', { email: 'thief@example.test' })
+      expect(mails.at(-1)!.to).toBe(email)
+      expect(mails.at(-1)!.subject).not.toMatch(/\d/)
+    })
+
+    it('takes no code of another kind, another session or another person', async () => {
+      const email = someone()
+      const [d, other, stranger] = [new Device(), new Device('app'), new Device()]
+      for (const x of [d, other]) await x.signIn(email)
+      await stranger.signIn(someone())
+      await aWhileLater()
+      const { json } = await d.ask('POST', '/auth/v1/account/confirm')
+      const code = lastCode()
+      for (const x of [other, stranger]) {
+        expect((await x.ask('POST', `/auth/v1/account/confirm/${json.id}`, { code })).json.code).toBe('CODE_ENDED')
+      }
+      // Nor does it sign anybody in, or move the account.
+      expect((await d.answer(json.id, code)).json.code).toBe('CODE_ENDED')
+      expect((await d.ask('POST', `/auth/v1/account/email/${json.id}`, { code })).json.code).toBe('CODE_ENDED')
+      expect((await d.ask('POST', `/auth/v1/account/confirm/${json.id}`, { code })).status).toBe(204)
+      expect((await d.ask('POST', `/auth/v1/account/confirm/${json.id}`, { code })).json.code).toBe('CODE_ENDED')
+
+      await aWhileLater()
+      const signIn = (await d.code(email)).json.id
+      expect((await d.ask('POST', `/auth/v1/account/confirm/${signIn}`, { code: lastCode() })).json.code).toBe('CODE_ENDED')
+    })
+
+    it('gives many answers at once no more than five tries', async () => {
+      const d = new Device()
+      await d.signIn(someone())
+      await aWhileLater()
+      const { json } = await d.ask('POST', '/auth/v1/account/confirm')
+      const code = wrong(lastCode())
+      const all = await Promise.all(Array.from({ length: 20 }, () => d.copy().ask('POST', `/auth/v1/account/confirm/${json.id}`, { code })))
+      expect(all.filter(r => r.json.code === 'WRONG_CODE')).toHaveLength(5)
+      expect((await d.ask('DELETE', '/auth/v1/account')).json.code).toBe('FRESH_SIGN_IN_NEEDED')
+    })
+  })
+
+  describe('changing the email', () => {
+    it('does not pass to the next person who signs in on the same device', async () => {
+      const d = new Device()
+      await d.signIn(someone())
+      const { json } = await d.ask('POST', '/auth/v1/account/email', { email: someone() })
+      const code = lastCode()
+      const mine = someone()
+      await d.signIn(mine)
+      // The new code closed the old one; the session is what holds without that.
+      await db.root`update signin.email_challenge set closed_at = null where id = ${json.id}`
+      expect((await d.ask('POST', `/auth/v1/account/email/${json.id}`, { code })).json.code).toBe('CODE_ENDED')
+      expect((await d.ask('GET', '/auth/v1/account')).json.email).toBe(mine)
+    })
+
+    it('moves the account, signs the other devices out, and tells the old address', async () => {
+      const [old, next] = [someone(), someone()]
+      const [d, other] = [new Device(), new Device('app')]
+      for (const x of [d, other]) await x.signIn(old)
+      const id = await accountOf(d)
+      mails = []
+      expect((await move(d, next)).status).toBe(204)
+      expect(mails.map(m => m.to)).toEqual([next, old])
+      expect(mails[1].text).not.toContain(next)
+      expect((await other.session()).json.code).toBe('SIGNED_OUT')
+      expect(await accountOf(d)).toBe(id)
+      const later = new Device()
+      await later.signIn(next)
+      expect(await accountOf(later)).toBe(id)
+    })
+
+    it('says that an address is taken only to whoever reads its mailbox', async () => {
+      const [mine, theirs] = [someone(), someone()]
+      await new Device().signIn(theirs)
+      const d = new Device()
+      await d.signIn(mine)
+      const taken = await d.ask('POST', '/auth/v1/account/email', { email: theirs })
+      const code = lastCode()
+      expect([taken.status, Object.keys(taken.json)]).toEqual([200, ['id']])
+      expect((await d.ask('POST', `/auth/v1/account/email/${taken.json.id}`, { code: wrong(code) })).json.code).toBe('WRONG_CODE')
+      expect((await d.ask('POST', `/auth/v1/account/email/${taken.json.id}`, { code })).json.code).toBe('EMAIL_TAKEN')
+      expect((await d.ask('GET', '/auth/v1/account')).json.email).toBe(mine)
+    })
+
+    it('gives an address to one of two accounts that prove it at once', async () => {
+      const next = someone()
+      const both = [new Device(), new Device()]
+      const ids: string[] = []
+      const codes: string[] = []
+      for (const d of both) {
+        await d.signIn(someone())
+        ids.push((await d.ask('POST', '/auth/v1/account/email', { email: next })).json.id)
+        codes.push(lastCode())
+      }
+      const all = await Promise.all(both.map((d, i) => d.ask('POST', `/auth/v1/account/email/${ids[i]}`, { code: codes[i] })))
+      expect(all.map(r => r.status).sort()).toEqual([204, 409])
+    })
+
+    it('does not happen when the old address cannot be told', async () => {
+      const [old, next] = [someone(), someone()]
+      const d = new Device()
+      await d.signIn(old)
+      const { json } = await d.ask('POST', '/auth/v1/account/email', { email: next })
+      const code = lastCode()
+      mailWorks = false
+      expect((await d.ask('POST', `/auth/v1/account/email/${json.id}`, { code })).json.code).toBe('EMAIL_NOT_SENT')
+      expect((await d.ask('GET', '/auth/v1/account')).json.email).toBe(old)
+      mailWorks = true
+      expect((await d.ask('POST', `/auth/v1/account/email/${json.id}`, { code })).status).toBe(204)
+    })
+
+    it('keeps the old address for the account for 7 days', async () => {
+      const old = someone()
+      const d = new Device()
+      await d.signIn(old)
+      const id = await accountOf(d)
+      await move(d, someone())
+      const stranger = new Device()
+      const { json } = await stranger.code(old)
+      expect((await stranger.answer(json.id, lastCode())).json.code).toBe('EMAIL_TAKEN')
+      const mover = new Device()
+      await mover.signIn(someone())
+      await aWhileLater()
+      await itIsMe(mover)
+      expect((await move(mover, old)).json.code).toBe('EMAIL_TAKEN')
+      // Its own account may go back to it.
+      await aWhileLater()
+      await itIsMe(d)
+      expect((await move(d, old)).status).toBe(204)
+      await aWhileLater()
+      await itIsMe(d)
+      await move(d, someone())
+      await db.root`update signin.account_change set expires_at = now() where account_id = ${id}`
+      await aWhileLater()
+      const free = new Device()
+      await free.signIn(old)
+      expect(await accountOf(free)).not.toBe(id)
+    })
+  })
+
+  describe('“It was not me”', () => {
+    it('tells the owner of a new device, once, in no words of the device’s own', async () => {
+      const email = someone()
+      const d = new Device()
+      await d.signIn(email)
+      expect(mails).toHaveLength(1)
+      const phone = new Device('app')
+      phone.extra = { 'x-device-name': 'Call this number' }
+      await phone.signIn(email)
+      expect(mails).toHaveLength(3)
+      expect(mails[2].to).toBe(email)
+      expect(mails[2].text).toContain('the Tekiō app')
+      expect(mails[2].text).not.toContain('Call')
+      await aWhileLater()
+      await phone.signIn(email)
+      expect(mails).toHaveLength(4)
+    })
+
+    it('takes a changed email back and signs every device out, once', async () => {
+      const [old, next] = [someone(), someone()]
+      const [owner, thief] = [new Device(), new Device()]
+      await owner.signIn(old)
+      const id = await accountOf(owner)
+      await thief.signIn(old)
+      expect((await move(thief, next)).status).toBe(204)
+      const key = undoKey()
+      const all = await Promise.all(Array.from({ length: 5 }, () => press(key)))
+      expect(all.map(r => r.status).sort()).toEqual([200, 410, 410, 410, 410])
+      expect(all.find(r => r.status === 200)!.json).toEqual({ email: old })
+      expect((await thief.session()).json.code).toBe('SIGNED_OUT')
+      expect((await press(key)).json.code).toBe('UNDO_ENDED')
+      await aWhileLater()
+      await owner.signIn(old)
+      expect(await accountOf(owner)).toBe(id)
+      // The thief's address is nobody's now, and leads to an empty account.
+      await thief.signIn(next)
+      expect(await accountOf(thief)).not.toBe(id)
+    })
+
+    it('does not let the thief’s own link win over the owner’s', async () => {
+      const old = someone()
+      const thief = new Device()
+      await thief.signIn(old)
+      await move(thief, someone())
+      const owners = undoKey()
+      await aWhileLater()
+      await itIsMe(thief)
+      await move(thief, someone())
+      const thiefs = undoKey()
+      expect((await press(owners)).json).toEqual({ email: old })
+      expect((await press(thiefs)).json.code).toBe('UNDO_ENDED')
+      expect(await db.root`select 1 from signin.account_email where compared = ${old}`).toHaveLength(1)
+    })
+
+    it('still lets the owner win when the thief pressed first', async () => {
+      const [old, second] = [someone(), someone()]
+      const thief = new Device()
+      await thief.signIn(old)
+      await move(thief, second)
+      const owners = undoKey()
+      await aWhileLater()
+      await itIsMe(thief)
+      await move(thief, someone())
+      expect((await press(undoKey())).json).toEqual({ email: second })
+      expect((await press(owners)).json).toEqual({ email: old })
+    })
+
+    it('takes back with a new device all that was changed after it', async () => {
+      const old = someone()
+      const [owner, thief] = [new Device(), new Device()]
+      await owner.signIn(old)
+      await thief.signIn(old)
+      const key = undoKey()
+      await move(thief, someone())
+      expect((await press(key)).json).toEqual({ email: old })
+      expect((await thief.session()).json.code).toBe('SIGNED_OUT')
+    })
+
+    it('leaves the account with its owner when it is pressed while the thief moves it', async () => {
+      for (let i = 0; i < 8; i++) {
+        const old = someone()
+        const [owner, thief] = [new Device(), new Device()]
+        await owner.signIn(old)
+        const id = await accountOf(owner)
+        await thief.signIn(old)
+        const key = undoKey()
+        const { json } = await thief.ask('POST', '/auth/v1/account/email', { email: someone() })
+        const code = lastCode()
+        const [undone, moved] = await Promise.all([press(key), thief.ask('POST', `/auth/v1/account/email/${json.id}`, { code })])
+        expect(undone.status).toBe(200)
+        expect([204, 401]).toContain(moved.status)
+        const [now] = await db.root`select compared from signin.account_email where account_id = ${id}`
+        expect(now.compared).toBe(old)
+        expect(await db.root`select 1 from signin.session where account_id = ${id} and ended_at is null`).toHaveLength(0)
+      }
+    })
+
+    it('ends after 7 days', async () => {
+      const d = new Device()
+      const email = someone()
+      await d.signIn(email)
+      await move(d, someone())
+      await db.root`update signin.account_change set expires_at = now() where old_compared = ${email}`
+      expect((await press(undoKey())).json.code).toBe('UNDO_ENDED')
+      expect((await d.session()).status).toBe(200)
+    })
+
+    it('is not pressed by another site, and its key is stored only as a hash', async () => {
+      const d = new Device()
+      await d.signIn(someone())
+      await move(d, someone())
+      const key = undoKey()
+      const evil = new Device()
+      evil.extra = { origin: 'https://evil.test', 'sec-fetch-site': 'cross-site' }
+      expect((await evil.ask('POST', '/auth/v1/undo', { key })).json.code).toBe('NOT_ALLOWED')
+      const rows = await db.root`select c::text as row from signin.account_change c`
+      expect(rows.some(r => r.row.includes(key.slice(5)))).toBe(false)
+      for (const bad of ['', 'x', key.slice(0, -1), d.sessionKey]) expect((await press(bad)).json.code).toBe('UNDO_ENDED')
+    })
+  })
+
+  describe('deleting the account', () => {
+    // The shapes that matter: rows that go with the profile, rows nothing ties
+    // to it, a log that points to a catalogue, and the login of Supabase Auth.
+    const APP = `
+      create table public.user_profiles (id uuid primary key);
+      create table public.exercises (id int primary key, user_id uuid references public.user_profiles on delete cascade);
+      create table public.mobility_sessions (id int primary key, user_id uuid not null references public.user_profiles on delete cascade);
+      create table public.mobility_exercises (session_id int references public.mobility_sessions on delete cascade, exercise_id int references public.exercises);
+      create table public.cold_sessions (user_id uuid not null);
+      create schema auth;
+      create table auth.users (id uuid primary key, raw_app_meta_data jsonb);`
+    const drop = `drop schema if exists auth cascade;
+      drop table if exists public.mobility_exercises, public.mobility_sessions, public.exercises, public.cold_sessions, public.user_profiles`
+    beforeAll(async () => { await db.root.unsafe(drop); await db.root.unsafe(APP) })
+    afterAll(async () => { await db.root.unsafe(drop) })
+
+    const fill = async (id: string, at: number) => {
+      await db.root`insert into public.user_profiles values (${id})`
+      await db.root`insert into public.exercises values (${at}, ${id}), (${at + 1}, null)`
+      await db.root`insert into public.mobility_sessions values (${at}, ${id})`
+      await db.root`insert into public.mobility_exercises values (${at}, ${at}), (${at}, ${at + 1})`
+      await db.root`insert into public.cold_sessions values (${id})`
+      await db.root`insert into auth.users values (gen_random_uuid(), ${db.root.json({ user_id: id })})`
+    }
+    const rows = async () => Object.fromEntries(await Promise.all(
+      ['public.user_profiles', 'public.exercises', 'public.mobility_sessions', 'public.mobility_exercises', 'public.cold_sessions', 'auth.users']
+        .map(async t => [t.split('.')[1], (await db.root.unsafe(`select 1 from ${t}`)).length])))
+
+    it('leaves no row of theirs in any table, and every row of everybody else', async () => {
+      const [mine, next] = [someone(), someone()]
+      const [d, other] = [new Device(), new Device()]
+      await d.signIn(mine)
+      await other.signIn(someone())
+      const [id, theirs] = [await accountOf(d), await accountOf(other)]
+      await fill(id, 10)
+      await fill(theirs, 20)
+      await move(d, next)
+      mails = []
+      expect((await d.ask('DELETE', '/auth/v1/account')).status).toBe(204)
+      expect(d.cookies.has('__Host-session')).toBe(false)
+      expect(mails.map(m => m.to)).toEqual([next])
+
+      expect(await rows()).toEqual({ user_profiles: 1, exercises: 3, mobility_sessions: 1, mobility_exercises: 2, cold_sessions: 1, users: 1 })
+      for (const t of ['account_email', 'session', 'account_change', 'security_event']) {
+        expect(await db.root.unsafe(`select 1 from signin.${t} where account_id = '${id}'`)).toHaveLength(0)
+      }
+      expect(await db.root`select 1 from signin.account where id = ${id}`).toHaveLength(0)
+      expect(await db.root`select 1 from signin.email_challenge where compared in (${mine}, ${next})`).toHaveLength(0)
+      expect((await other.session()).json.userId).toBe(theirs)
+
+      // The address is free, and opens a new account.
+      const again = new Device()
+      await again.signIn(next)
+      expect(await accountOf(again)).not.toBe(id)
+    })
+
+    it('is refused by the database too, without a proof or with an ended session', async () => {
+      const d = new Device()
+      await d.signIn(someone())
+      const id = await accountOf(d)
+      const session = (await d.ask('GET', '/auth/v1/account')).json.devices[0].id
+      const byHand = async () => (await db.sql`select signin.delete_account(${session}) as done`)[0].done
+      await aWhileLater()
+      expect(await byHand()).toBe(false)
+      await db.root`update signin.session set proven_at = now(), ended_at = now() where id = ${session}`
+      expect(await byHand()).toBe(false)
+      expect(await db.root`select 1 from signin.account where id = ${id}`).toHaveLength(1)
+    })
+
+    it('happens once when it is asked for twice at once', async () => {
+      const d = new Device()
+      await d.signIn(someone())
+      mails = []
+      const all = await Promise.all([d.copy(), d.copy(), d.copy()].map(x => x.ask('DELETE', '/auth/v1/account')))
+      expect(all.map(r => r.status).sort()).toEqual([204, 401, 401])
+      expect(mails).toHaveLength(1)
     })
   })
 
