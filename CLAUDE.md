@@ -191,19 +191,15 @@ so the build fails if one creeps in. The API serves its reads to every client. T
 package is TypeScript source with no build step: Vitest and `tsc -b` read it as
 source. The tests of every package live in [test/](test/), in the one `npm run test`.
 
-**Published for clients in other repositories** (`tekio.rfcs/rfcs/0116-web-and-api-repositories.md`):
-`@tekio/core` and `@tekio/client` are bundled by
-[scripts/pack-packages.mjs](scripts/pack-packages.mjs), one module per source file so a client's
-bundler still drops what it does not import, and published to npm, in public, as
-`@petrovsco/tekio-core` and `@petrovsco/tekio-client`, at this repository's version, by
-[.github/workflows/publish-packages.yml](.github/workflows/publish-packages.yml) on every push
-to `develop` or `master`, through npm's trusted publishing (no token; npm trusts this
-repository's `publish-packages.yml` by name, so a rename means `npm trust` again). The web
-installs them under an npm alias, so its imports read `@tekio/core` as here. They are a
-bridge: once the web draws what the API computes, it stops importing them
-(`tekio.rfcs/rfcs/0116-web-and-api-repositories.md`). The shapes the API answers beside the reads (the opening load, the
-settings, the plans' patches) live in `@tekio/core`'s `shapes.ts`, so a client never needs
-`@tekio/db`.
+**Nothing here is published.** A client takes the API's description,
+[packages/client/openapi.json](packages/client/openapi.json), at a commit of this
+repository and generates its own types from it, and the body map's figure from
+[packages/core/src/bodyMap.json](packages/core/src/bodyMap.json) the same way (the web's
+`npm run api:types`), so neither file moves without its clients. The npm packages
+`@petrovsco/tekio-core` and `@petrovsco/tekio-client` were a bridge until the web drew what
+the API computes; 2.2.106 is their last version
+(`tekio.rfcs/rfcs/0118-views-from-the-api.md`). The shapes the API answers beside the reads
+(the opening load, the settings, the plans' patches) live in `@tekio/core`'s `shapes.ts`.
 
 ### The API (`packages/api/`)
 
@@ -215,15 +211,21 @@ settings, the plans' patches) live in `@tekio/core`'s `shapes.ts`, so a client n
 prints of a read so no client computes one (`tekio.rfcs/rfcs/0118-views-from-the-api.md`), so far
 `GET /api/view/home?date&lastNight` (`homeView` in `@tekio/core`, the body map's zones in
 `bodyMap.json`, the day's plan as a layer from `planPreview` in `@tekio/core/catalogue`), `GET /api/view/adaptations?date` (`adaptationsView`, all four
-muscle-linked maps in one answer), `GET /api/view/readiness?date` (`readinessView`, the
+muscle-linked maps in one answer, with how to train each quality), `GET /api/view/readiness?date` (`readinessView`, the
 readiness sheet, loading only the rows it reads), and Home's two drill-in sheets,
 `GET /api/view/muscle?date&muscle` (`muscleView`) and `GET /api/view/quality?date&quality`
 (`qualityView`), and Cardio's history,
 `GET /api/view/cardio?date` (`cardioView`), and chart, `GET /api/view/cardio/progress?date&lens&filter`
 (`cardioProgressView`, every time frame in one answer), `GET /api/view/mobility?date`
 (`mobilityView`), `GET /api/view/profile?date` (`profileView`, the max heart rate and the
-readiness methods), and the week sheet's outlook, `GET /api/view/week?date&start` (`weekView`
-in `@tekio/core/catalogue`); `GET /api/start`, every row the
+readiness methods), the week sheet's outlook, `GET /api/view/week?date&start` (`weekView`
+in `@tekio/core/catalogue`), and Weights: `GET /api/view/weights?date` (`weightsView`, the log),
+`GET /api/view/lifts?date` (`liftsView`, every lift a picker offers with its spellings, and the
+movement question), `GET /api/view/lift?date&exercise&entry` (`liftView`, what one lift's sets can be
+filled from, the sets to beat and its progress), `GET /api/view/muscle/lifts?date&muscle`
+(`muscleLiftsView`), and two that carry a form's sets in a body and write nothing,
+`POST /api/view/one-rep-max` (`oneRepMaxView`) and `POST /api/view/finish` (`finishView`, the body
+map before and after); `GET /api/start`, every row the
 web app opens with in one answer; and the capture routes:
 `POST /api/weights` and `PATCH`/`DELETE /api/weights/{id}`, for each other log
 (`cardio`, `sport`, `sleep`, `sauna`, `cold`, `bodyweight`, `donations`, `mobility`)

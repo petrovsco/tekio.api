@@ -60,6 +60,9 @@ export interface CardioView {
   sessions: CardioSessionRow[]
   /** The names a list can be narrowed to, for each lens. */
   names: Record<CardioLens, string[]>
+  /** Said beside a typed average heart rate while nothing can read it: the
+   *  person has neither a max heart rate nor a birth date. */
+  typedHrNote: string | null
 }
 
 /** Garmin's Training-Effect label ("VO2MAX", "AEROBIC_BASE") as text. */
@@ -133,6 +136,9 @@ export function cardioView(
       .map(s => (s.kind === 'cardio' ? cardioRow(s.entry, rows.hrMax, date) : sportRow(s.entry, date))),
     // Swimming is a cardio type and a sport; one name covers both rows.
     names: { cardio: [...CARDIO_TYPES], sport: sports, all: [...new Set<string>([...CARDIO_TYPES, ...sports])] },
+    typedHrNote: rows.hrMax == null
+      ? 'Not read yet — add your birth date in Profile to read it against your max heart rate.'
+      : null,
   }
 }
 
@@ -144,7 +150,7 @@ export type TimeFrame = typeof TIME_FRAMES[number]
 /** What one point on the chart is. The grain follows the frame, not the point
  *  count (roadmap 055): a count threshold would change what a point means the
  *  day one more session is logged, and nothing on the card would say so. */
-export type CardioGrain = 'session' | 'week' | 'month'
+type CardioGrain = 'session' | 'week' | 'month'
 const GRAIN: Record<TimeFrame, CardioGrain> = {
   'All time': 'month', 'This year': 'week', 'Last 30 days': 'session', 'Last 90 days': 'session',
 }

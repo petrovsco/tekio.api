@@ -430,13 +430,15 @@ export type NormalSide = 'below' | 'inside' | 'above'
  * normal fills its middle 40 %, so a reading can sit visibly under or over it,
  * and anything further out is pinned to the ends. One geometry for every
  * method. */
-export const GAUGE_NORMAL = { from: 0.3, to: 0.7 } as const
+const GAUGE_NORMAL = { from: 0.3, to: 0.7 } as const
 
 /** Where a reading sits against the person's normal, for the gauge. */
 export interface Gauge {
   side: NormalSide
   /** The dot's place along the track, 0–1. */
   at: number
+  /** Where the person's normal lies on the same track. */
+  normal: { from: number; to: number }
 }
 
 /** What every readiness calculator returns, whatever it measured: the band,
@@ -565,7 +567,7 @@ function hrvReading(points: Dated[], method: ReadinessMethod, freshDays: number,
   return {
     method, band, score: clamp(Math.round(50 + 50 * z), 0, 100), z,
     ...wholeNumbers(Math.exp(x), Math.exp(n.low), Math.exp(n.high), side, hrvInside(n)),
-    gauge: { side, at: gaugeAt(x, n.low, n.high, side) },
+    gauge: { side, at: gaugeAt(x, n.low, n.high, side), normal: GAUGE_NORMAL },
   }
 }
 
@@ -644,7 +646,7 @@ export function checkInReading(inputs: ReadinessInput[], date: string = today())
   return {
     method: 'check_in', band, score: clamp(Math.round(50 + 50 * z), 0, 100), z,
     ...wholeNumbers(total, n.low, n.high, side, checkInInside(n)),
-    gauge: { side, at: gaugeAt(total, n.low, n.high, side) },
+    gauge: { side, at: gaugeAt(total, n.low, n.high, side), normal: GAUGE_NORMAL },
   }
 }
 
@@ -652,7 +654,7 @@ export function checkInReading(inputs: ReadinessInput[], date: string = today())
 
 /** One day of the window the readiness sheet charts. Values are exact, in the
  * method's own unit; null where there was nothing to read. */
-export interface TrendDay {
+interface TrendDay {
   date: string
   /** That day's own reading: the night's or the morning's HRV, or the day's
    * check-in total. */

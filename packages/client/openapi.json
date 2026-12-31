@@ -559,11 +559,28 @@
           "at": {
             "type": "number",
             "description": "The dot's place along the track, 0 to 1."
+          },
+          "normal": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "number"
+              },
+              "to": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "description": "Where the person's normal lies on the same track."
           }
         },
         "required": [
           "side",
-          "at"
+          "at",
+          "normal"
         ]
       },
       "DonationStatus": {
@@ -859,11 +876,28 @@
               "at": {
                 "type": "number",
                 "description": "The dot's place along the track, 0 to 1."
+              },
+              "normal": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "number"
+                  },
+                  "to": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "description": "Where the person's normal lies on the same track."
               }
             },
             "required": [
               "side",
-              "at"
+              "at",
+              "normal"
             ],
             "description": "The gauge’s reading; null or absent draws the empty track."
           },
@@ -1020,6 +1054,13 @@
           },
           "accent": {
             "type": "boolean"
+          },
+          "logNote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Said where the entry is logged: what it does to the reads."
           }
         },
         "required": [
@@ -1027,7 +1068,8 @@
           "label",
           "value",
           "note",
-          "accent"
+          "accent",
+          "logNote"
         ]
       },
       "AdaptationsView": {
@@ -1080,6 +1122,58 @@
             "items": {
               "$ref": "#/components/schemas/SpectrumBand"
             }
+          },
+          "howTo": {
+            "type": "object",
+            "properties": {
+              "qualities": {
+                "type": "object",
+                "properties": {
+                  "power": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  },
+                  "strength": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  },
+                  "hypertrophy": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  },
+                  "muscular_endurance": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  },
+                  "anaerobic_capacity": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  },
+                  "vo2max": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  },
+                  "endurance": {
+                    "$ref": "#/components/schemas/HowToTrain"
+                  }
+                },
+                "required": [
+                  "power",
+                  "strength",
+                  "hypertrophy",
+                  "muscular_endurance",
+                  "anaerobic_capacity",
+                  "vo2max",
+                  "endurance"
+                ]
+              },
+              "principle": {
+                "type": "string"
+              },
+              "credit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "qualities",
+              "principle",
+              "credit"
+            ],
+            "description": "How to train each adaptation: fixed copy, the same on every day."
           }
         },
         "required": [
@@ -1090,7 +1184,8 @@
           "title",
           "sub",
           "maps",
-          "spectrum"
+          "spectrum",
+          "howTo"
         ]
       },
       "QualityMap": {
@@ -1226,6 +1321,53 @@
           "edge",
           "sub",
           "threshold"
+        ]
+      },
+      "HowToTrain": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ]
+            },
+            "description": "Load, reps, sets, rest and effort."
+          },
+          "cue": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the map does not show about it."
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "rows",
+          "cue",
+          "note"
         ]
       },
       "ReadinessView": {
@@ -1851,12 +1993,20 @@
               "all"
             ],
             "description": "The names a list can be narrowed to, for each lens."
+          },
+          "typedHrNote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Said beside a typed average heart rate while nothing can read it. An intervals session’s is never read, so say nothing there."
           }
         },
         "required": [
           "date",
           "sessions",
-          "names"
+          "names",
+          "typedHrNote"
         ]
       },
       "CardioSessionRow": {
@@ -2548,6 +2698,572 @@
           "outlook"
         ]
       },
+      "WeightsView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "log": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiftRun"
+            },
+            "description": "Newest first."
+          },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every lift ever logged, by name."
+          },
+          "oneRepMax": {
+            "type": "object",
+            "properties": {
+              "upToReps": {
+                "type": "integer",
+                "description": "Offer a one-rep max for a set with a load and no more reps than this."
+              },
+              "notToFailure": {
+                "type": "string",
+                "description": "Said when the set was not taken to failure."
+              }
+            },
+            "required": [
+              "upToReps",
+              "notToFailure"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "log",
+          "exercises",
+          "oneRepMax"
+        ]
+      },
+      "LiftRun": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "description": "The date as printed."
+          },
+          "group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "\"Superset\" or \"Circuit\"; null for a lift on its own."
+          },
+          "lifts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The log entry the row opens."
+                },
+                "exercise": {
+                  "type": "string"
+                },
+                "sets": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Each set as printed."
+                }
+              },
+              "required": [
+                "id",
+                "exercise",
+                "sets"
+              ]
+            }
+          }
+        },
+        "required": [
+          "date",
+          "day",
+          "group",
+          "lifts"
+        ]
+      },
+      "LiftsView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "lifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiftName"
+            },
+            "description": "In the order a picker offers them."
+          },
+          "movements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovementArea"
+            },
+            "description": "Asked of a name no lift matches; the answer is the log route’s `pattern`."
+          }
+        },
+        "required": [
+          "date",
+          "lifts",
+          "movements"
+        ]
+      },
+      "LiftName": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "spellings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Other spellings of it, matched as the name is: letters and digits only, whatever the case. A name wins over a spelling."
+          },
+          "timed": {
+            "type": "boolean",
+            "description": "A hold, logged in seconds."
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "log",
+              "catalogue",
+              "file",
+              "spelling",
+              "named"
+            ],
+            "description": "Logged before; in the catalogue; on file with its muscles; known only by a spelling; or only planned, or only known to be a hold. A picker does not offer the last two, and the last is still asked its movement."
+          }
+        },
+        "required": [
+          "name",
+          "spellings",
+          "timed",
+          "from"
+        ]
+      },
+      "MovementArea": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "enum": [
+                    "squat",
+                    "lunge",
+                    "hingeStraightKnee",
+                    "hingeKneeBent",
+                    "hipExtensionBentKnee",
+                    "kneeFlexion",
+                    "kneeExtension",
+                    "hipAbduction",
+                    "hipAdduction",
+                    "plantarFlexion",
+                    "horizontalPush",
+                    "verticalPush",
+                    "elbowExtension",
+                    "shoulderAbduction",
+                    "uprightRow",
+                    "horizontalAdduction",
+                    "shoulderFlexion",
+                    "scapularElevation",
+                    "verticalPull",
+                    "horizontalPull",
+                    "elbowFlexion",
+                    "horizontalAbduction",
+                    "straightArmExtension",
+                    "wristAndGrip",
+                    "shoulderExternalRotation",
+                    "spinalFlexion",
+                    "hipFlexionTrunk",
+                    "antiExtension",
+                    "rotation",
+                    "lateralFlexion",
+                    "carry",
+                    "olympic"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "like": {
+                  "type": "string",
+                  "description": "Common lifts of the same movement."
+                },
+                "muscles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The muscles it is linked to."
+                }
+              },
+              "required": [
+                "pattern",
+                "label",
+                "like",
+                "muscles"
+              ]
+            }
+          }
+        },
+        "required": [
+          "label",
+          "choices"
+        ]
+      },
+      "LiftView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "exercise": {
+            "type": "string"
+          },
+          "fills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiftFill"
+            },
+            "description": "The past sessions its sets can be filled from, the last one first; empty when never logged."
+          },
+          "bests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiftSet"
+            },
+            "description": "A new set with a load is a personal best when none of these has both its load or more and its reps or more. A hold is held against holds only, by its seconds, at any load."
+          },
+          "progress": {
+            "type": "object",
+            "properties": {
+              "timed": {
+                "type": "boolean",
+                "description": "Draw `longest`, in seconds, rather than the load."
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "maxWeight": {
+                      "type": "number"
+                    },
+                    "volume": {
+                      "type": "number",
+                      "description": "Load times reps, in kg."
+                    },
+                    "longest": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "label",
+                    "maxWeight",
+                    "volume",
+                    "longest"
+                  ]
+                },
+                "description": "One a session, oldest first."
+              }
+            },
+            "required": [
+              "timed",
+              "points"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "exercise",
+          "fills",
+          "bests",
+          "progress"
+        ]
+      },
+      "LiftFill": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "enum": [
+              "last",
+              "strength",
+              "hypertrophy",
+              "muscular_endurance",
+              "power",
+              "max_weight",
+              "max_volume"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "description": "The log entry; two ways to fill may be the same session."
+          },
+          "day": {
+            "type": "string",
+            "description": "Its day inside a sentence."
+          },
+          "sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiftSet"
+            }
+          },
+          "line": {
+            "type": "string",
+            "description": "The sets as printed."
+          }
+        },
+        "required": [
+          "from",
+          "label",
+          "id",
+          "day",
+          "sets",
+          "line"
+        ]
+      },
+      "LiftSet": {
+        "type": "object",
+        "properties": {
+          "weight": {
+            "type": "number",
+            "description": "Load in kg; 0 for bodyweight."
+          },
+          "reps": {
+            "type": "number",
+            "description": "Whole reps; 1 for a hold."
+          },
+          "seconds": {
+            "type": "number",
+            "description": "How long a hold lasted, in whole seconds (RFC 0107)."
+          }
+        },
+        "required": [
+          "weight",
+          "reps"
+        ]
+      },
+      "MuscleLiftsView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "muscle": {
+            "type": "string"
+          },
+          "lifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MuscleLift"
+            },
+            "description": "The ones logged, latest first, then the ones never logged, prime movers first."
+          }
+        },
+        "required": [
+          "date",
+          "muscle",
+          "lifts"
+        ]
+      },
+      "MuscleLift": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "line": {
+            "type": "string",
+            "description": "When it was last logged and what was done, or that it never was."
+          },
+          "today": {
+            "type": "boolean",
+            "description": "Logged today already."
+          },
+          "timed": {
+            "type": "boolean"
+          },
+          "sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiftSet"
+            },
+            "description": "What was last done, to start from; empty when never logged."
+          }
+        },
+        "required": [
+          "name",
+          "line",
+          "today",
+          "timed",
+          "sets"
+        ]
+      },
+      "OneRepMax": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "note"
+        ],
+        "description": "Null when no set supports one."
+      },
+      "FinishView": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "change": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "maps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "zones": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ZoneFill"
+                      }
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "zones"
+                  ]
+                },
+                "description": "Before, then after."
+              },
+              "trained": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The muscles the lifts reached, to be edged on both maps."
+              },
+              "caption": {
+                "type": "string"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "muscle": {
+                      "type": "string"
+                    },
+                    "before": {
+                      "type": "string"
+                    },
+                    "after": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "muscle",
+                    "before",
+                    "after"
+                  ]
+                },
+                "description": "Most moved first."
+              },
+              "mix": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "mostly": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "mostly",
+                    "count"
+                  ]
+                },
+                "description": "The quality most of the sets trained: these lifts, then the window."
+              }
+            },
+            "required": [
+              "maps",
+              "trained",
+              "caption",
+              "rows",
+              "mix"
+            ],
+            "description": "Null when the lifts count for no muscle."
+          }
+        },
+        "required": [
+          "date",
+          "change"
+        ]
+      },
       "AdaptationsRead": {
         "type": "object",
         "properties": {
@@ -3002,27 +3718,6 @@
           "date",
           "exercise",
           "sets"
-        ]
-      },
-      "LiftSet": {
-        "type": "object",
-        "properties": {
-          "weight": {
-            "type": "number",
-            "description": "Load in kg; 0 for bodyweight."
-          },
-          "reps": {
-            "type": "number",
-            "description": "Whole reps; 1 for a hold."
-          },
-          "seconds": {
-            "type": "number",
-            "description": "How long a hold lasted, in whole seconds (RFC 0107)."
-          }
-        },
-        "required": [
-          "weight",
-          "reps"
         ]
       },
       "BodyweightEntry": {
@@ -5131,6 +5826,442 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WeekView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/weights": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getWeightsView",
+        "summary": "The Weights log as it is printed, newest first, a superset as one row.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Weights view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeightsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/lifts": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getLiftsView",
+        "summary": "Every lift a picker offers, with its other spellings, and the question for a name nothing knows.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lifts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiftsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/lift": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getLiftView",
+        "summary": "One lift for its log form: the sessions its sets can be filled from, the sets to beat, and its progress.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The lift’s name on file, whatever the case.",
+              "example": "Bench Press"
+            },
+            "required": true,
+            "description": "The lift’s name on file, whatever the case.",
+            "name": "exercise",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The log entry being written now: neither its own last time nor its own best."
+            },
+            "required": false,
+            "description": "The log entry being written now: neither its own last time nor its own best.",
+            "name": "entry",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lift.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiftView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/muscle/lifts": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getMuscleLiftsView",
+        "summary": "The lifts that feed one muscle, with what was last done of each.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The person's own calendar day, YYYY-MM-DD.",
+              "example": "2026-10-20"
+            },
+            "required": true,
+            "description": "The person's own calendar day, YYYY-MM-DD.",
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The muscle’s name, as the Home view’s map names it.",
+              "example": "Chest"
+            },
+            "required": true,
+            "description": "The muscle’s name, as the Home view’s map names it.",
+            "name": "muscle",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The muscle’s lifts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MuscleLiftsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/one-rep-max": {
+      "post": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "askOneRepMax",
+        "summary": "The best one-rep max these sets support, taken to failure.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sets": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/LiftSet"
+                    }
+                  }
+                },
+                "required": [
+                  "sets"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "oneRepMax": {
+                      "$ref": "#/components/schemas/OneRepMax"
+                    }
+                  },
+                  "required": [
+                    "oneRepMax"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/view/finish": {
+      "post": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "askFinishView",
+        "summary": "What finishing these lifts does to the body map: before and after, and the quality they mostly trained.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "The person's own calendar day, YYYY-MM-DD.",
+                    "example": "2026-10-20"
+                  },
+                  "lifts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Its log entry, once a set of it is in: the sets given stand in for the entry’s."
+                        },
+                        "date": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                          "description": "The person's own calendar day, YYYY-MM-DD.",
+                          "example": "2026-10-20"
+                        },
+                        "exercise": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "sets": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/LiftSet"
+                          }
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "exercise",
+                        "sets"
+                      ]
+                    },
+                    "minItems": 1,
+                    "description": "One lift, or the lifts of a superset."
+                  }
+                },
+                "required": [
+                  "date",
+                  "lifts"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The finish view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishView"
                 }
               }
             }

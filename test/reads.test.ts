@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   homeRead, adaptationsRead, readinessRead, profileHrMax, muscleStates, systemicReadiness, fusedVerdict,
-  donationStatus, readinessTrend, resolveHrMax, type ReadRows,
+  donationStatus, readinessTrend, resolveHrMax, homeView, adaptationsView, type PlannedExercise, type ReadRows,
 } from '@tekio/core'
+import { planPreview } from '@tekio/core/catalogue'
 
 // RFC 0094 step 2b: the three reads as whole answers. Every figure below is
 // invented for the test; none is anyone's reading.
@@ -74,5 +75,31 @@ describe('the reads are the screens\' compositions, written once', () => {
     expect(profileHrMax({ hrMaxStored: 188, hrMaxSource: 'typed', birthDate: null }, DATE)).toBe(188)
     expect(profileHrMax({ hrMaxStored: 188, hrMaxSource: null, birthDate: '1990-01-01' }, DATE))
       .toBe(resolveHrMax(null, '1990-01-01', DATE))
+  })
+})
+
+// A plan lives in its own table and its own list, and no read takes one. The
+// web held this while it computed the reads itself.
+describe('planned exercises never count (RFC 0098)', () => {
+  const plan: PlannedExercise = {
+    id: 'p', date: DATE, exercise: 'Back squat', targets: Array.from({ length: 30 }, () => ({ weight: 100, reps: 5 })), plannedBy: 'agent',
+  }
+
+  it('a planned day leaves the muscles, the map and the qualities as the log has them', () => {
+    const home = (preview: ReturnType<typeof planPreview>) => homeView(homeRead(rows, DATE), rows, DATE, null, preview)
+    const planned = home(planPreview({ ...rows, plans: [plan], aliases: [], date: DATE }))
+    expect(planned.plan?.reached).toEqual(['Quadriceps'])
+    expect({ ...planned, plan: null }).toEqual(home(null))
+    // Rows that carry the plans beside the log, as the loaders hand them over.
+    expect(adaptationsView({ ...rows, ...{ plans: [plan] } }, DATE)).toEqual(adaptationsView(rows, DATE))
+  })
+
+  it('no read type-checks with a plan in place of a logged entry', () => {
+    // Never run: the assertion is the compile error `npm run build` requires.
+    const misuse = () => {
+      // @ts-expect-error a plan is not a WeightEntry
+      muscleStates([plan], rows.exerciseMuscles, rows.muscleGroups, DATE)
+    }
+    expect(misuse).toBeTypeOf('function')
   })
 })

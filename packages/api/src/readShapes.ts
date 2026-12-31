@@ -9,13 +9,18 @@ import {
   type MuscleState, type QualityState, type SystemicReadiness, type DonationStatus, type FusedVerdict,
   type ReadinessTrend, type TargetShape, type HomeRead, type AdaptationsRead, type ReadinessRead,
   type Gauge, type HomeView, type GateColumn, type MapCallout, type QualityTile, type FoldTile, type ZoneFill,
-  type AdaptationsView, type QualityMap, type MuscleListRow, type SpectrumBand,
+  type AdaptationsView, type QualityMap, type MuscleListRow, type HowToTrain, type SpectrumBand,
   type ReadinessView, type ReadinessLogRow, type TrendWords,
   type MuscleView, type MuscleDimension, type MuscleWeek, type QualityMixItem, type QualityView, type QualitySessionRow,
   type CardioView, type CardioSessionRow, type CardioProgressView, type CardioFrame, type CardioPoint,
   type MobilityView, type MobilitySessionRow, type StretchVolumeRow, type ProfileView, type ReadinessMethodRow,
+  type WeightsView, type LiftRun, type OneRepMaxView, type FinishView,
 } from '@tekio/core'
-import type { WeekView } from '@tekio/core/catalogue'
+import {
+  FILL_FROM, type WeekView, type LiftsView, type LiftName, type MovementArea, type MuscleLiftsView, type MuscleLift, type LiftView,
+  type LiftFill,
+} from '@tekio/core/catalogue'
+import { LiftSetBody, Pattern } from './weights'
 
 export const ADAPTATIONS = [
   'power', 'strength', 'hypertrophy', 'muscular_endurance', 'anaerobic_capacity', 'vo2max', 'endurance',
@@ -26,6 +31,7 @@ const Range = z.object({ low: z.number(), high: z.number() })
 const GaugeShape: z.ZodType<Gauge> = z.object({
   side: z.enum(['below', 'inside', 'above']),
   at: z.number().openapi({ description: "The dot's place along the track, 0 to 1." }),
+  normal: z.object({ from: z.number(), to: z.number() }).openapi({ description: "Where the person's normal lies on the same track." }),
 }).openapi('Gauge')
 
 const MuscleStateShape: z.ZodType<MuscleState> = z.object({
@@ -199,6 +205,7 @@ const FoldTileShape: z.ZodType<FoldTile> = z.object({
   value: z.string(),
   note: z.string(),
   accent: z.boolean(),
+  logNote: z.string().nullable().openapi({ description: 'Said where the entry is logged: what it does to the reads.' }),
 }).openapi('FoldTile')
 
 export const HomeViewBody: z.ZodType<HomeView> = z.object({
@@ -259,6 +266,14 @@ const SpectrumBandShape: z.ZodType<SpectrumBand> = z.object({
   threshold: z.string().nullable().openapi({ description: 'Endurance only: the sessions at threshold, as printed.' }),
 }).openapi('SpectrumBand')
 
+const HowToTrainShape: z.ZodType<HowToTrain> = z.object({
+  title: z.string(),
+  summary: z.string(),
+  rows: z.array(z.object({ label: z.string(), value: z.string() })).openapi({ description: 'Load, reps, sets, rest and effort.' }),
+  cue: z.string(),
+  note: z.string().nullable().openapi({ description: 'What the map does not show about it.' }),
+}).openapi('HowToTrain')
+
 export const AdaptationsViewBody: z.ZodType<AdaptationsView> = z.object({
   date: z.string(),
   windowDays: z.number().int(),
@@ -270,6 +285,14 @@ export const AdaptationsViewBody: z.ZodType<AdaptationsView> = z.object({
     power: QualityMapShape, strength: QualityMapShape, hypertrophy: QualityMapShape, muscular_endurance: QualityMapShape,
   }).openapi({ description: 'One map per muscle-linked quality, so switching between them asks nothing more.' }),
   spectrum: z.array(SpectrumBandShape),
+  howTo: z.object({
+    qualities: z.object({
+      power: HowToTrainShape, strength: HowToTrainShape, hypertrophy: HowToTrainShape, muscular_endurance: HowToTrainShape,
+      anaerobic_capacity: HowToTrainShape, vo2max: HowToTrainShape, endurance: HowToTrainShape,
+    }),
+    principle: z.string(),
+    credit: z.string(),
+  }).openapi({ description: 'How to train each adaptation: fixed copy, the same on every day.' }),
 }).openapi('AdaptationsView')
 
 const TrendWordsShape: z.ZodType<TrendWords> = z.object({
@@ -390,6 +413,8 @@ export const CardioViewBody: z.ZodType<CardioView> = z.object({
   sessions: z.array(CardioSessionRowShape).openapi({ description: 'Cardio and sport together, newest first.' }),
   names: z.object({ cardio: z.array(z.string()), sport: z.array(z.string()), all: z.array(z.string()) })
     .openapi({ description: 'The names a list can be narrowed to, for each lens.' }),
+  typedHrNote: z.string().nullable()
+    .openapi({ description: 'Said beside a typed average heart rate while nothing can read it. An intervals session’s is never read, so say nothing there.' }),
 }).openapi('CardioView')
 
 const CardioPointShape: z.ZodType<CardioPoint> = z.object({
@@ -490,3 +515,112 @@ export const WeekViewBody: z.ZodType<WeekView> = z.object({
     description: 'What the week’s plan would leave short, in runs to print end to end, the strong ones in bold; null with no lift left to do.',
   }),
 }).openapi('WeekView')
+
+const LiftRunShape: z.ZodType<LiftRun> = z.object({
+  date: z.string(),
+  day: z.string().openapi({ description: 'The date as printed.' }),
+  group: z.string().nullable().openapi({ description: '"Superset" or "Circuit"; null for a lift on its own.' }),
+  lifts: z.array(z.object({
+    id: z.string().openapi({ description: 'The log entry the row opens.' }),
+    exercise: z.string(),
+    sets: z.array(z.string()).openapi({ description: 'Each set as printed.' }),
+  })),
+}).openapi('LiftRun')
+
+export const WeightsViewBody: z.ZodType<WeightsView> = z.object({
+  date: z.string(),
+  log: z.array(LiftRunShape).openapi({ description: 'Newest first.' }),
+  exercises: z.array(z.string()).openapi({ description: 'Every lift ever logged, by name.' }),
+  oneRepMax: z.object({
+    upToReps: z.number().int().openapi({ description: 'Offer a one-rep max for a set with a load and no more reps than this.' }),
+    notToFailure: z.string().openapi({ description: 'Said when the set was not taken to failure.' }),
+  }),
+}).openapi('WeightsView')
+
+const LiftNameShape: z.ZodType<LiftName> = z.object({
+  name: z.string(),
+  spellings: z.array(z.string()).openapi({
+    description: 'Other spellings of it, matched as the name is: letters and digits only, whatever the case. A name wins over a spelling.',
+  }),
+  timed: z.boolean().openapi({ description: 'A hold, logged in seconds.' }),
+  from: z.enum(['log', 'catalogue', 'file', 'spelling', 'named']).openapi({
+    description: 'Logged before; in the catalogue; on file with its muscles; known only by a spelling; or only planned, or only known to be a hold. A picker does not offer the last two, and the last is still asked its movement.',
+  }),
+}).openapi('LiftName')
+
+const MovementAreaShape: z.ZodType<MovementArea> = z.object({
+  label: z.string(),
+  choices: z.array(z.object({
+    pattern: Pattern,
+    label: z.string(),
+    like: z.string().openapi({ description: 'Common lifts of the same movement.' }),
+    muscles: z.array(z.string()).openapi({ description: 'The muscles it is linked to.' }),
+  })),
+}).openapi('MovementArea')
+
+export const LiftsViewBody: z.ZodType<LiftsView> = z.object({
+  date: z.string(),
+  lifts: z.array(LiftNameShape).openapi({ description: 'In the order a picker offers them.' }),
+  movements: z.array(MovementAreaShape).openapi({ description: 'Asked of a name no lift matches; the answer is the log route’s `pattern`.' }),
+}).openapi('LiftsView')
+
+const MuscleLiftShape: z.ZodType<MuscleLift> = z.object({
+  name: z.string(),
+  line: z.string().openapi({ description: 'When it was last logged and what was done, or that it never was.' }),
+  today: z.boolean().openapi({ description: 'Logged today already.' }),
+  timed: z.boolean(),
+  sets: z.array(LiftSetBody).openapi({ description: 'What was last done, to start from; empty when never logged.' }),
+}).openapi('MuscleLift')
+
+export const MuscleLiftsViewBody: z.ZodType<MuscleLiftsView> = z.object({
+  date: z.string(),
+  muscle: z.string(),
+  lifts: z.array(MuscleLiftShape).openapi({ description: 'The ones logged, latest first, then the ones never logged, prime movers first.' }),
+}).openapi('MuscleLiftsView')
+
+const LiftFillShape: z.ZodType<LiftFill> = z.object({
+  from: z.enum(FILL_FROM),
+  label: z.string(),
+  id: z.string().openapi({ description: 'The log entry; two ways to fill may be the same session.' }),
+  day: z.string().openapi({ description: 'Its day inside a sentence.' }),
+  sets: z.array(LiftSetBody),
+  line: z.string().openapi({ description: 'The sets as printed.' }),
+}).openapi('LiftFill')
+
+export const LiftViewBody: z.ZodType<LiftView> = z.object({
+  date: z.string(),
+  exercise: z.string(),
+  fills: z.array(LiftFillShape).openapi({ description: 'The past sessions its sets can be filled from, the last one first; empty when never logged.' }),
+  bests: z.array(LiftSetBody).openapi({
+    description: 'A new set with a load is a personal best when none of these has both its load or more and its reps or more. A hold is held against holds only, by its seconds, at any load.',
+  }),
+  progress: z.object({
+    timed: z.boolean().openapi({ description: 'Draw `longest`, in seconds, rather than the load.' }),
+    points: z.array(z.object({
+      key: z.string(), label: z.string(),
+      maxWeight: z.number(),
+      volume: z.number().openapi({ description: 'Load times reps, in kg.' }),
+      longest: z.number(),
+    })).openapi({ description: 'One a session, oldest first.' }),
+  }),
+}).openapi('LiftView')
+
+const OneRepMaxShape: z.ZodType<OneRepMaxView> = z.object({
+  label: z.string(), value: z.string(), note: z.string(),
+}).openapi('OneRepMax')
+
+export const OneRepMaxBody: z.ZodType<{ oneRepMax: OneRepMaxView | null }> = z.object({
+  oneRepMax: OneRepMaxShape.nullable().openapi({ description: 'Null when no set supports one.' }),
+})
+
+export const FinishViewBody: z.ZodType<FinishView> = z.object({
+  date: z.string(),
+  change: z.object({
+    maps: z.array(z.object({ label: z.string(), zones: z.array(ZoneFillShape) })).openapi({ description: 'Before, then after.' }),
+    trained: z.array(z.string()).openapi({ description: 'The muscles the lifts reached, to be edged on both maps.' }),
+    caption: z.string(),
+    rows: z.array(z.object({ muscle: z.string(), before: z.string(), after: z.string() })).openapi({ description: 'Most moved first.' }),
+    mix: z.array(z.object({ label: z.string(), mostly: z.string(), count: z.string() }))
+      .openapi({ description: 'The quality most of the sets trained: these lifts, then the window.' }),
+  }).nullable().openapi({ description: 'Null when the lifts count for no muscle.' }),
+}).openapi('FinishView')

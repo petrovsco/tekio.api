@@ -47,6 +47,23 @@ export function weightsFromRows(sessions: any[]): WeightEntry[] {
   return entries
 }
 
+/** Every entry of one lift, by its name on file whatever the case. */
+export async function loadLiftLog(db: Db, exercise: string): Promise<WeightEntry[]> {
+  const name = exercise.trim()
+  const { data, error } = await db.client
+    .from('session_exercises')
+    .select('id, superset_group_id, sort_order, exercises!inner(name), training_sessions!inner(session_date, user_id), session_sets(set_number, weight, reps, duration_s)')
+    .eq('training_sessions.user_id', db.userId)
+    // A name is no pattern: its own wildcards are escaped, and `*`, which
+    // PostgREST reads as one, is settled by the comparison below.
+    .ilike('exercises.name', name.replace(/[\\%_]/g, c => `\\${c}`))
+  if (error) throw error
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = (data ?? []) as any[]
+  return weightsFromRows(rows.map(r => ({ session_date: r.training_sessions.session_date, session_exercises: [r] })))
+    .filter(w => w.exercise.toLowerCase() === name.toLowerCase())
+}
+
 // The writes (RFC 0094 step 2d): the web app calls them with its own client and
 // the API with the caller's, so a lift is logged one way whoever logs it.
 
