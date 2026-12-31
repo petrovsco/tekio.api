@@ -37,11 +37,14 @@ export async function findProfile(db: Db): Promise<UserProfile | null> {
   }
 }
 
-export async function loadProfile(db: Db): Promise<UserProfile> {
-  const profile = await findProfile(db)
-  if (!profile) throw new Error('No profile row.')
-  return profile
+/** What the row that `ensureProfile` writes reads as. */
+const NEW_PROFILE: UserProfile = {
+  weekStartDay: 'monday', hrMaxStored: null, hrMaxSource: null, birthDate: null, readinessMethod: null,
 }
+
+/** The profile, or a new one's defaults: on a first sign-in Home's view is
+ *  asked for beside the start, and can be answered before the row is there. */
+export const loadProfile = async (db: Db): Promise<UserProfile> => (await findProfile(db)) ?? NEW_PROFILE
 
 
 export async function updateProfile(db: Db, patch: ProfilePatch): Promise<void> {
