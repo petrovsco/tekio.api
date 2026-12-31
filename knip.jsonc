@@ -19,10 +19,11 @@
     },
 
     // The reads (RFC 0094 step 1). Its entry is the package's `exports`, found
-    // on its own. Its exports are published for the web client (RFC 0116),
-    // which uses many this repository does not, so they are not reported.
+    // on its own; nothing outside this repository imports it (RFC 0118), so an
+    // export no package uses is reported.
     "packages/core": {
-      "project": ["src/**/*.ts"]
+      "project": ["src/**/*.ts"],
+      "includeEntryExports": true
     },
 
     // The row loaders the reads stand on (RFC 0094 step 2a), read the same way.

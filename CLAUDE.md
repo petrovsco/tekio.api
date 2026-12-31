@@ -191,19 +191,15 @@ so the build fails if one creeps in. The API serves its reads to every client. T
 package is TypeScript source with no build step: Vitest and `tsc -b` read it as
 source. The tests of every package live in [test/](test/), in the one `npm run test`.
 
-**Published for clients in other repositories** (`tekio.rfcs/rfcs/0116-web-and-api-repositories.md`):
-`@tekio/core` and `@tekio/client` are bundled by
-[scripts/pack-packages.mjs](scripts/pack-packages.mjs), one module per source file so a client's
-bundler still drops what it does not import, and published to npm, in public, as
-`@petrovsco/tekio-core` and `@petrovsco/tekio-client`, at this repository's version, by
-[.github/workflows/publish-packages.yml](.github/workflows/publish-packages.yml) on every push
-to `develop` or `master`, through npm's trusted publishing (no token; npm trusts this
-repository's `publish-packages.yml` by name, so a rename means `npm trust` again). The web
-installs them under an npm alias, so its imports read `@tekio/core` as here. They are a
-bridge: once the web draws what the API computes, it stops importing them
-(`tekio.rfcs/rfcs/0116-web-and-api-repositories.md`). The shapes the API answers beside the reads (the opening load, the
-settings, the plans' patches) live in `@tekio/core`'s `shapes.ts`, so a client never needs
-`@tekio/db`.
+**Nothing here is published.** A client takes the API's description,
+[packages/client/openapi.json](packages/client/openapi.json), at a commit of this
+repository and generates its own types from it, and the body map's figure from
+[packages/core/src/bodyMap.json](packages/core/src/bodyMap.json) the same way (the web's
+`npm run api:types`), so neither file moves without its clients. The npm packages
+`@petrovsco/tekio-core` and `@petrovsco/tekio-client` were a bridge until the web drew what
+the API computes; 2.2.106 is their last version
+(`tekio.rfcs/rfcs/0118-views-from-the-api.md`). The shapes the API answers beside the reads
+(the opening load, the settings, the plans' patches) live in `@tekio/core`'s `shapes.ts`.
 
 ### The API (`packages/api/`)
 

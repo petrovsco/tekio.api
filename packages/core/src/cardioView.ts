@@ -150,7 +150,7 @@ export type TimeFrame = typeof TIME_FRAMES[number]
 /** What one point on the chart is. The grain follows the frame, not the point
  *  count (roadmap 055): a count threshold would change what a point means the
  *  day one more session is logged, and nothing on the card would say so. */
-export type CardioGrain = 'session' | 'week' | 'month'
+type CardioGrain = 'session' | 'week' | 'month'
 const GRAIN: Record<TimeFrame, CardioGrain> = {
   'All time': 'month', 'This year': 'week', 'Last 30 days': 'session', 'Last 90 days': 'session',
 }

@@ -5,7 +5,7 @@ import data from './bodyMap.json'
 import type { MuscleState } from './fusedRead'
 import { rampStep } from './words'
 
-export interface BodyZone {
+interface BodyZone {
   /** DB muscle-group name this zone represents (child, or top-level for Chest). */
   muscle: string
   /** Top-level group used as fallback when the muscle has no row of its own. */

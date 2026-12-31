@@ -37,7 +37,7 @@ const REP_DERIVED = ADAPTATIONS
  * tracks %MVC per joint (Frey-Law 2010), see
  * tekio.rfcs/rfcs/0107-timed-sets.md#grounding
  */
-export const HOLD_BANDS_S: readonly { key: Adaptation; range: [number, number] }[] = [
+const HOLD_BANDS_S: readonly { key: Adaptation; range: [number, number] }[] = [
   { key: 'strength', range: [1, 10] },
   { key: 'hypertrophy', range: [10, 60] },
   { key: 'muscular_endurance', range: [30, Infinity] },

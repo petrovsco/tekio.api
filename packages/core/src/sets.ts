@@ -10,19 +10,14 @@ export interface SetStr { weight: string; reps: string }
 /** Whether a set is a hold measured in seconds rather than reps (RFC 0107). */
 export const isTimedSet = (s: LiftSet): boolean => s.seconds != null
 
-/** Stored sets → the string pairs a sets grid edits. */
-export function toSetStr(sets: LiftSet[]): SetStr[] {
-  return sets.map(s => ({ weight: String(s.weight), reps: String(s.seconds ?? s.reps) }))
-}
-
 /** Whether a grid row is filled in enough to save. A hold's added load may be
  *  left empty: an empty one is bodyweight. */
-export const rowFilled = (s: SetStr, timed = false): boolean =>
+const rowFilled = (s: SetStr, timed = false): boolean =>
   s.reps !== '' && (timed || s.weight !== '')
 
 /** One grid row → the set it stores. A hold is one rep held for its seconds,
  *  so a reader that knows nothing of time still reads a valid set. */
-export function toLiftSet(s: SetStr, timed = false): LiftSet {
+function toLiftSet(s: SetStr, timed = false): LiftSet {
   return timed
     ? { weight: +s.weight, reps: 1, seconds: +s.reps }
     : { weight: +s.weight, reps: +s.reps }

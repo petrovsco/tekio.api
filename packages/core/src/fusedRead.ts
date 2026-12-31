@@ -654,7 +654,7 @@ export function checkInReading(inputs: ReadinessInput[], date: string = today())
 
 /** One day of the window the readiness sheet charts. Values are exact, in the
  * method's own unit; null where there was nothing to read. */
-export interface TrendDay {
+interface TrendDay {
   date: string
   /** That day's own reading: the night's or the morning's HRV, or the day's
    * check-in total. */
