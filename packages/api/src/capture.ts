@@ -6,6 +6,7 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import { CARDIO_TYPES, DONATION_TYPES, type QualityRating } from '@tekio/core'
 import { DateQuery, ErrorBody, json, failures } from './schemas'
+import { needsConsent } from './consent'
 
 export const Minutes = z.number().positive().openapi({ description: 'Minutes.' })
 const Bpm = z.number().int().positive().openapi({ description: 'Beats per minute.' })
@@ -104,25 +105,27 @@ export const IdParam = z.object({ id: z.string().min(1) })
 export type CaptureRoutes = ReturnType<typeof routes<z.ZodObject, z.ZodType>>
 
 /** Log one, replace one, take one out. `done` is how the summaries speak of
- *  one already there: a logged session, a planned lift. */
+ *  one already there: a logged session, a planned lift. `health` is a log that
+ *  can wait for the person's yes to keeping health data. */
 export function routes<B extends z.ZodObject, E extends z.ZodType>(
-  path: string, noun: string, body: B, entry: E, { verb = 'Log', done = 'logged' } = {},
+  path: string, noun: string, body: B, entry: E, { verb = 'Log', done = 'logged', health = false } = {},
 ) {
   const security = [{ bearer: [] }]
   const content = { 'application/json': { schema: body } }
   const what = `${done} ${noun}`
   const notFound = { 404: json(`No such ${what} of yours.`, ErrorBody) }
+  const writes = health ? { ...failures, ...needsConsent } : failures
   return {
     what,
     log: createRoute({
       method: 'post', path, security, summary: `${verb} a ${noun}.`,
       request: { body: { required: true, content } },
-      responses: { 201: json(`The ${noun} as ${done}.`, entry), ...failures },
+      responses: { 201: json(`The ${noun} as ${done}.`, entry), ...writes },
     }),
     replace: createRoute({
       method: 'put', path: `${path}/{id}`, security, summary: `Replace a ${what} with the one sent.`,
       request: { params: IdParam, body: { required: true, content } },
-      responses: { 204: { description: 'Saved.' }, ...failures, ...notFound },
+      responses: { 204: { description: 'Saved.' }, ...writes, ...notFound },
     }),
     remove: createRoute({
       method: 'delete', path: `${path}/{id}`, security, summary: `Take a ${what} out.`,
@@ -132,13 +135,13 @@ export function routes<B extends z.ZodObject, E extends z.ZodType>(
   }
 }
 
-export const cardioRoutes = routes('/cardio', 'cardio session', CardioBody, CardioEntry)
-export const sportRoutes = routes('/sport', 'sport session', SportBody, SportEntry)
-export const sleepRoutes = routes('/sleep', 'night', SleepBody, SleepEntry)
-export const saunaRoutes = routes('/sauna', 'sauna bout', BoutBody, BoutEntry)
-export const coldRoutes = routes('/cold', 'cold bout', BoutBody, BoutEntry)
-export const bodyweightRoutes = routes('/bodyweight', 'weigh-in', BodyweightBody, BodyweightEntry)
-export const donationRoutes = routes('/donations', 'donation', DonationBody, DonationEntry)
+export const cardioRoutes = routes('/cardio', 'cardio session', CardioBody, CardioEntry, { health: true })
+export const sportRoutes = routes('/sport', 'sport session', SportBody, SportEntry, { health: true })
+export const sleepRoutes = routes('/sleep', 'night', SleepBody, SleepEntry, { health: true })
+export const saunaRoutes = routes('/sauna', 'sauna bout', BoutBody, BoutEntry, { health: true })
+export const coldRoutes = routes('/cold', 'cold bout', BoutBody, BoutEntry, { health: true })
+export const bodyweightRoutes = routes('/bodyweight', 'weigh-in', BodyweightBody, BodyweightEntry, { health: true })
+export const donationRoutes = routes('/donations', 'donation', DonationBody, DonationEntry, { health: true })
 export const mobilityRoutes = routes('/mobility', 'mobility session', MobilityBody, MobilityEntry)
 
 // ── The morning's readiness inputs (RFC 0092): one row a day ────────────────
@@ -150,7 +153,7 @@ export const ReadinessInput = z.object({
   id: z.string(), date: z.string(), morningHrv: z.number().optional(), checkIn: CheckIn.optional(),
 }).openapi('ReadinessInput')
 const DayParam = z.object({ date: DateQuery })
-const saved = { 200: json("The day's inputs as saved.", ReadinessInput), ...failures }
+const saved = { 200: json("The day's inputs as saved.", ReadinessInput), ...failures, ...needsConsent }
 
 export const morningHrvRoute = createRoute({
   method: 'put', path: '/readiness/{date}/morning-hrv', security: [{ bearer: [] }],

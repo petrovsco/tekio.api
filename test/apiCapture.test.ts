@@ -43,6 +43,8 @@ function fakeSupabase() {
       return json({ id: 'ri-1', log_date: body.log_date, morning_hrv: null, ...body }, 201)
     }
     if (method === 'POST' && table === 'bodyweight_logs') return json({ id: 'bw-1', ...body }, 201)
+    // They have agreed to keeping health data; test/healthConsent.test.ts is about when not.
+    if (table === 'health_consents') return json({ given_at: '2026-10-01T08:00:00Z' })
     if (method === 'GET') return json(one ? null : [])
     return json(null, method === 'POST' ? 201 : 204)
   }

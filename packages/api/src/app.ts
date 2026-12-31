@@ -5,7 +5,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { PostgrestClient } from '@supabase/postgrest-js'
 import {
-  KnownError, homeRead, homeView, adaptationsView, readinessView, muscleView, qualityView, cardioView, cardioProgressView, mobilityView, profileView, weightsView, finishView, oneRepMaxView, adaptationsRead, readinessRead, profileHrMax, type ReadRows, type ExposureBout, type MobilityEntry,
+  KnownError, HEALTH_CONSENT, homeRead, homeView, adaptationsView, readinessView, muscleView, qualityView, cardioView, cardioProgressView, mobilityView, profileView, weightsView, finishView, oneRepMaxView, adaptationsRead, readinessRead, profileHrMax, type ReadRows, type ExposureBout, type MobilityEntry,
   type NewSportFlags, type SessionPlanPatch,
 } from '@tekio/core'
 import * as rows from '@tekio/db'
@@ -28,6 +28,10 @@ import {
   cardioRoutes, sportRoutes, sleepRoutes, saunaRoutes, coldRoutes, bodyweightRoutes, donationRoutes, mobilityRoutes,
   morningHrvRoute, checkInRoute, type CaptureRoutes,
 } from './capture'
+import {
+  healthConsentRoute, giveHealthConsentRoute, withdrawHealthConsentRoute, allHealth, heartRateIn, ConsentNeeded,
+  SYNC_NEEDS_CONSENT, type HealthIn,
+} from './consent'
 import { planLiftRoutes, planSessionRoutes, groupLiftsRoute, liftLoggedRoute, sessionLoggedRoute, pruneMissedRoute } from './plans'
 
 export interface ApiConfig {
@@ -91,10 +95,18 @@ export function createApi(config: ApiConfig) {
   const rowsFor = (authorization: string | undefined, date: string): Promise<ReadRows | null> =>
     loadedFor(authorization, db => loadReadRows(db, date))
 
-  /** The caller, for a write: nothing is written before Auth accepts the token. */
-  async function writerFor(authorization: string | undefined): Promise<WriteDb | null> {
-    const who = caller(authorization)
-    return who && (await who.accepted) ? who.db : null
+  /** `why` back when it waits for the person's yes to keeping health data
+   *  (RFC 0120), or null when there is nothing to wait for. */
+  const waiting = async (db: WriteDb, why: string | null): Promise<string | null> =>
+    why && !(await rows.healthConsentGiven(db, HEALTH_CONSENT.version)) ? why : null
+
+  /** The caller, for a write: nothing is written before Auth accepts the token,
+   *  nor health data before the person's yes. `health` is what to say without
+   *  one, or null when the write carries none. */
+  async function writerFor(authorization: string | undefined, health: string | null = null): Promise<WriteDb | null> {
+    const w = await writerChecking(authorization, db => waiting(db, health))
+    if (w?.found) throw new ConsentNeeded(w.found)
+    return w && w.db
   }
 
   /** The caller, for an edit or a delete, with the read that says the target
@@ -344,20 +356,27 @@ export function createApi(config: ApiConfig) {
       save(db: WriteDb, body: B): Promise<unknown>
       replace(db: WriteDb, id: string, body: B): Promise<void>
       remove(db: WriteDb, id: string): Promise<void>
+      health?: HealthIn<B>
     },
   ) {
+    const health = (b: B) => ops.health?.(b) ?? null
     const gone = { error: `No such ${r.what} of yours.` }
     app.openapi(r.log, async c => {
-      const db = await writerFor(c.req.header('authorization'))
+      const body = c.req.valid('json') as B
+      const db = await writerFor(c.req.header('authorization'), health(body))
       if (!db) return c.json(refused, 401)
-      return c.json(await ops.save(db, c.req.valid('json') as B) as never, 201)
+      return c.json(await ops.save(db, body) as never, 201)
     })
     app.openapi(r.replace, async c => {
       const { id } = c.req.valid('param')
-      const w = await writerChecking(c.req.header('authorization'), db => ownsRow(db, table, id))
+      const body = c.req.valid('json') as B
+      const w = await writerChecking(c.req.header('authorization'), db =>
+        Promise.all([ownsRow(db, table, id), waiting(db, health(body))]))
       if (!w) return c.json(refused, 401)
-      if (!w.found) return c.json(gone, 404)
-      await ops.replace(w.db, id, c.req.valid('json') as B)
+      const [own, why] = w.found
+      if (!own) return c.json(gone, 404)
+      if (why) throw new ConsentNeeded(why)
+      await ops.replace(w.db, id, body)
       return c.body(null, 204)
     })
     app.openapi(r.remove, async c => {
@@ -370,18 +389,21 @@ export function createApi(config: ApiConfig) {
     })
   }
 
-  const plain = <B>(save: (db: WriteDb, b: B) => Promise<unknown>, replace: (db: WriteDb, id: string, b: B) => Promise<void>, remove: (db: WriteDb, id: string) => Promise<void>) =>
-    ({ save, replace, remove })
+  const plain = <B>(
+    save: (db: WriteDb, b: B) => Promise<unknown>, replace: (db: WriteDb, id: string, b: B) => Promise<void>,
+    remove: (db: WriteDb, id: string) => Promise<void>, health: HealthIn<B>,
+  ) => ({ save, replace, remove, health })
 
-  capture(cardioRoutes, 'cardio_sessions', plain(rows.saveCardioEntry, rows.updateCardioEntry, rows.deleteCardioEntry))
-  capture(sleepRoutes, 'sleep_logs', plain(rows.saveSleepEntry, rows.updateSleepEntry, rows.deleteSleepEntry))
-  capture(bodyweightRoutes, 'bodyweight_logs', plain(rows.saveBodyweightEntry, rows.updateBodyweightEntry, rows.deleteBodyweightEntry))
-  capture(donationRoutes, 'blood_donations', plain(rows.saveDonationEntry, rows.updateDonationEntry, rows.deleteDonationEntry))
+  capture(cardioRoutes, 'cardio_sessions', plain(rows.saveCardioEntry, rows.updateCardioEntry, rows.deleteCardioEntry, heartRateIn))
+  capture(sleepRoutes, 'sleep_logs', plain(rows.saveSleepEntry, rows.updateSleepEntry, rows.deleteSleepEntry, allHealth))
+  capture(bodyweightRoutes, 'bodyweight_logs', plain(rows.saveBodyweightEntry, rows.updateBodyweightEntry, rows.deleteBodyweightEntry, allHealth))
+  capture(donationRoutes, 'blood_donations', plain(rows.saveDonationEntry, rows.updateDonationEntry, rows.deleteDonationEntry, allHealth))
   for (const [r, table] of [[saunaRoutes, 'sauna_sessions'], [coldRoutes, 'cold_sessions']] as const) {
     capture<Omit<ExposureBout, 'id'>>(r, table, {
       save: (db, b) => rows.saveExposure(db, table, b),
       replace: (db, id, b) => rows.updateExposure(db, table, id, b),
       remove: (db, id) => rows.deleteExposure(db, table, id),
+      health: allHealth,
     })
   }
   // A sport arrives by name; one typed for the first time is created with the
@@ -392,6 +414,7 @@ export function createApi(config: ApiConfig) {
     save: (db, b) => rows.saveSportEntry(db, ...sport(b)),
     replace: (db, id, b) => rows.updateSportEntry(db, id, ...sport(b)),
     remove: rows.deleteSportEntry,
+    health: heartRateIn,
   })
 
   // A session's minutes are the sum of its stretches, as the app counts them.
@@ -405,12 +428,12 @@ export function createApi(config: ApiConfig) {
   // One row a day, filed under the caller: nothing to own-check, the upsert
   // can only touch the caller's own day.
   app.openapi(morningHrvRoute, async c => {
-    const db = await writerFor(c.req.header('authorization'))
+    const db = await writerFor(c.req.header('authorization'), allHealth())
     if (!db) return c.json(refused, 401)
     return c.json(await rows.saveMorningHrv(db, c.req.valid('param').date, c.req.valid('json').ms), 200)
   })
   app.openapi(checkInRoute, async c => {
-    const db = await writerFor(c.req.header('authorization'))
+    const db = await writerFor(c.req.header('authorization'), allHealth())
     if (!db) return c.json(refused, 401)
     return c.json(await rows.saveCheckIn(db, c.req.valid('param').date, c.req.valid('json')), 200)
   })
@@ -466,9 +489,10 @@ export function createApi(config: ApiConfig) {
 
   // Settings, filed under the caller: nothing to own-check.
   app.openapi(profileRoute, async c => {
-    const db = await writerFor(c.req.header('authorization'))
+    const patch = c.req.valid('json')
+    const db = await writerFor(c.req.header('authorization'), patch.hrMax?.value != null ? allHealth() : null)
     if (!db) return c.json(refused, 401)
-    await rows.updateProfile(db, c.req.valid('json'))
+    await rows.updateProfile(db, patch)
     return c.body(null, 204)
   })
   app.openapi(sectionsRoute, async c => {
@@ -484,13 +508,33 @@ export function createApi(config: ApiConfig) {
     return c.body(null, 204)
   })
 
+  // The yes to keeping health data (RFC 0120), filed under the caller.
+  app.openapi(healthConsentRoute, async c => {
+    const loaded = await loadedFor(c.req.header('authorization'), async db =>
+      ({ at: await rows.healthConsentGiven(db, HEALTH_CONSENT.version) }))
+    if (!loaded) return c.json(refused, 401)
+    return c.json({ ...HEALTH_CONSENT, given: loaded.at ? { at: loaded.at } : null }, 200)
+  })
+  app.openapi(giveHealthConsentRoute, async c => {
+    const db = await writerFor(c.req.header('authorization'))
+    if (!db) return c.json(refused, 401)
+    if (c.req.valid('json').version !== HEALTH_CONSENT.version) throw new KnownError('This text has changed. Open it again and read it before you agree.')
+    return c.json({ ...HEALTH_CONSENT, given: { at: await rows.giveHealthConsent(db, HEALTH_CONSENT.version) } }, 200)
+  })
+  app.openapi(withdrawHealthConsentRoute, async c => {
+    const db = await writerFor(c.req.header('authorization'))
+    if (!db) return c.json(refused, 401)
+    await rows.withdrawHealthConsent(db)
+    return c.body(null, 204)
+  })
+
   app.openapi(lastSyncRoute, async c => {
     // Wrapped: a run of null is an answer, not a refusal.
     const run = await loadedFor(c.req.header('authorization'), async db => ({ run: await rows.loadLastGarminSync(db) }))
     return run === null ? c.json(refused, 401) : c.json(run.run, 200)
   })
   app.openapi(requestSyncRoute, async c => {
-    const db = await writerFor(c.req.header('authorization'))
+    const db = await writerFor(c.req.header('authorization'), SYNC_NEEDS_CONSENT)
     if (!db) return c.json(refused, 401)
     return c.json(await rows.requestGarminSync(db), 200)
   })
@@ -522,9 +566,11 @@ export function createApi(config: ApiConfig) {
 
   // An entry refused for what it holds says why, as the app's own screens do.
   // Any other failure says nothing about the rows behind it.
-  app.onError((err, c) => signIn.refusal(err, c) ?? (err instanceof KnownError
-    ? c.json({ error: err.message }, 400)
-    : c.json({ error: 'Something went wrong.' }, 500)))
+  app.onError((err, c) => signIn.refusal(err, c) ?? (err instanceof ConsentNeeded
+    ? c.json({ error: err.message, code: 'CONSENT_NEEDED' }, 403)
+    : err instanceof KnownError
+      ? c.json({ error: err.message }, 400)
+      : c.json({ error: 'Something went wrong.' }, 500)))
   app.notFound(c => c.json({ error: 'No such route.' }, 404))
 
   return app
