@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 rules behind them, the database loaders, the schema and the scheduled syncs.
 Until 2026-12-21 it was `petrovsco/tekio` and also held the web app, which moved
 with its history to **`petrovsco/tekio.web`**
-(`tekio.rfcs/rfcs/0116-web-and-api-repositories.md`). Every client, the web and
+(`tekio.rfcs/rfcs/done/0116-web-and-api-repositories.md`). Every client, the web and
 the phone apps, reaches the product only through this API.
 
 ## Product doctrine
@@ -198,7 +198,7 @@ repository and generates its own types from it, and the body map's figure from
 `npm run api:types`), so neither file moves without its clients. The npm packages
 `@petrovsco/tekio-core` and `@petrovsco/tekio-client` were a bridge until the web drew what
 the API computes; 2.2.106 is their last version
-(`tekio.rfcs/rfcs/0118-views-from-the-api.md`). The shapes the API answers beside the reads
+(`tekio.rfcs/rfcs/done/0118-views-from-the-api.md`). The shapes the API answers beside the reads
 (the opening load, the settings, the plans' patches) live in `@tekio/core`'s `shapes.ts`.
 
 ### The API (`packages/api/`)
@@ -208,7 +208,7 @@ the API computes; 2.2.106 is their last version
 `/api/openapi.json` is generated from the route definitions. It serves the three reads,
 `GET /api/read/home`, `/api/read/adaptations` and `/api/read/readiness`, each taking
 `date`, the person's own day (a server cannot know it); the views, which say what a client
-prints of a read so no client computes one (`tekio.rfcs/rfcs/0118-views-from-the-api.md`), so far
+prints of a read so no client computes one (`tekio.rfcs/rfcs/done/0118-views-from-the-api.md`), so far
 `GET /api/view/home?date&lastNight` (`homeView` in `@tekio/core`, the body map's zones in
 `bodyMap.json`, the day's plan as a layer from `planPreview` in `@tekio/core/catalogue`), `GET /api/view/adaptations?date` (`adaptationsView`, all four
 muscle-linked maps in one answer, with how to train each quality), `GET /api/view/readiness?date` (`readinessView`, the
