@@ -9,6 +9,8 @@ export interface Service {
   send: SendMail
   /** The app's own address, where the links in the emails lead. */
   site: string
+  /** The domain passkeys belong to, and where one may answer from. */
+  passkeys: { domain: string; sites: string[]; apps: string[] }
 }
 
 /** Holds everybody else who wants the same thing until this transaction ends.

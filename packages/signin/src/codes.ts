@@ -3,12 +3,12 @@
 import { randomUUID } from 'node:crypto'
 import type { Sql, TransactionSql } from 'postgres'
 import { emailAddress, networkOf, type Asker } from './asker'
-import { isHeld, noteChange, undoLink } from './changes'
+import { isHeld } from './changes'
 import { hashOf, hmacMatches, hmacOf, newCode, type HmacKeys } from './keys'
-import { codeMail, newDeviceMail } from './mail'
+import { codeMail } from './mail'
 import { Refusal } from './refusal'
 import { lock, lockAddresses, type Service } from './service'
-import { openSession } from './sessions'
+import { enter, openSession, tellOfDevice } from './sessions'
 
 const TRIES = 5
 
@@ -132,30 +132,21 @@ export async function answerCode(
     // It also holds two devices that prove one new address at once.
     await lockAddresses(tx, c.compared)
     await useUp(tx, id)
-    const [found] = await tx<{ id: string; status: string; typed: string; seen: boolean }[]>`
-      select a.id, a.status, e.typed, exists (
-        select from signin.session s
-        where s.account_id = a.id and s.device_hash = ${device} and s.ended_why is distinct from 'undone'
-      ) as seen
-      from signin.account a join signin.account_email e on e.account_id = a.id
+    const [found] = await tx<{ id: string; status: string; typed: string }[]>`
+      select a.id, a.status, e.typed from signin.account a join signin.account_email e on e.account_id = a.id
       where e.compared = ${c.compared}`
     if (found) {
       if (found.status !== 'active') throw new Refusal('CODE_ENDED')
-      const opened = await openSession(tx, found.id, device, asker)
-      return { ...opened, news: found.seen ? null : { to: found.typed, undo: await noteChange(tx, found.id, 'new_device') } }
+      return enter(tx, found, device, asker, 'code')
     }
     // An account was moved away from this address and can still come back to it.
     if (await isHeld(tx, c.compared)) throw new Refusal('EMAIL_TAKEN')
     const [made] = await tx<{ id: string }[]>`insert into signin.account default values returning id`
     await tx`insert into signin.account_email (account_id, typed, compared) values (${made.id}, ${c.typed}, ${c.compared})`
     await tx`insert into signin.security_event (account_id, kind) values (${made.id}, 'account_created')`
-    return { ...await openSession(tx, made.id, device, asker), news: null }
+    return { ...await openSession(tx, made.id, device, asker, 'code'), news: null }
   })
 
-  // The person is in, whether or not the email goes out.
-  if (news) {
-    await it.send(newDeviceMail(news.to, asker, undoLink(it, news.undo)))
-      .catch(e => console.error('Sign-in: a new device was not told about.', e instanceof Error ? e.message : ''))
-  }
+  await tellOfDevice(it, news, asker)
   return { key }
 }

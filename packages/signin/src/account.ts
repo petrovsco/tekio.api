@@ -9,11 +9,11 @@ import { Refusal } from './refusal'
 import { lock, lockAddresses, type Service } from './service'
 import type { Session } from './sessions'
 
-const needFresh = (session: Session) => { if (!session.fresh) throw new Refusal('FRESH_SIGN_IN_NEEDED') }
+export const needFresh = (session: Session) => { if (!session.fresh) throw new Refusal('FRESH_SIGN_IN_NEEDED') }
 
 const holder = (session: Session) => ({ device: session.device, sessionId: session.id })
 
-const addressOf = async (sql: Sql | TransactionSql, session: Session) =>
+export const addressOf = async (sql: Sql | TransactionSql, session: Session) =>
   (await sql<{ typed: string; compared: string }[]>`
     select typed, compared from signin.account_email where account_id = ${session.accountId}`)[0]
 
@@ -27,7 +27,7 @@ export async function confirm(sql: Sql, it: Service, session: Session, id: strin
   await tryCode(sql, it.hmac, 'confirm', id, input, holder(session))
   await sql.begin(async tx => {
     await useUp(tx, id)
-    await tx`update signin.session set proven_at = now() where id = ${session.id} and ended_at is null`
+    await tx`update signin.session set proven_at = now(), proof = 'code' where id = ${session.id} and ended_at is null`
     await tx`insert into signin.security_event (account_id, session_id, kind) values (${session.accountId}, ${session.id}, 'confirmed')`
   })
 }

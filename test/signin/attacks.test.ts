@@ -4,14 +4,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApi } from '@tekio/api'
 import { databaseTokens, readSettings } from '@tekio/signin'
 import { hasDatabase, startDatabase } from './database'
+import { SoftPasskey, type Asked, type Lie } from './softPasskey'
 
 // RFC 0119: what somebody would try against the sign-in, through its
 // real routes and a real PostgreSQL. Each must fail to get through. Every
 // address, key and place here is invented.
 
 const SITE = 'https://app.test'
+const ANDROID = 'A'.repeat(43)
 const jwk = { ...generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' }), kid: 'test' }
-const raw = { hmacKeys: `1:${randomBytes(32).toString('base64')}`, databaseKey: JSON.stringify(jwk), origins: SITE }
+const raw = { hmacKeys: `1:${randomBytes(32).toString('base64')}`, databaseKey: JSON.stringify(jwk), origins: SITE, passkeyDomain: 'app.test', androidKeys: ANDROID }
 
 type Db = Awaited<ReturnType<typeof startDatabase>>
 interface Mail { to: string; subject: string; text: string }
@@ -814,6 +816,329 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
     })
   })
 
+  const OPEN = '/auth/v1/passkey'
+  const MINE = '/auth/v1/account/passkeys'
+
+  /** Makes one on a device that is signed in and fresh. */
+  const add = async (d: Device, p = new SoftPasskey(SITE), lie: Lie = {}) => {
+    const start = await d.ask('POST', `${MINE}/start`)
+    const r = await d.ask('POST', MINE, p.make(start.json as Asked, lie))
+    return { p, r, id: r.json.id as string, asked: start.json as Asked }
+  }
+  const owner = async (kind?: 'ES256' | 'RS256') => {
+    const email = someone()
+    const d = new Device()
+    await d.signIn(email)
+    const { p, r, id } = await add(d, new SoftPasskey(SITE, kind))
+    expect(r.status).toBe(200)
+    return { d, email, p, id, account: await accountOf(d) }
+  }
+  const ask = async (d: Device) => (await d.ask('POST', `${OPEN}/start`)).json.options as Asked
+  const open = async (d: Device, p: SoftPasskey, lie: Lie = {}) => {
+    const r = await d.ask('POST', OPEN, p.answer(await ask(d), lie))
+    if (r.json.sessionKey) d.key = r.json.sessionKey
+    return r
+  }
+  const refused = [400, 'PASSKEY_REFUSED']
+  const said = (r: { status: number; json: { code?: string } }) => [r.status, r.json.code]
+
+  describe('a passkey', () => {
+    it.each(['ES256', 'RS256'] as const)('opens its own account on another device, and is told apart by nothing (%s)', async kind => {
+      const { d, p, account } = await owner(kind)
+      const asked = await d.ask('POST', `${MINE}/start`)
+      expect(asked.json).toMatchObject({
+        rp: { id: 'app.test' }, attestation: 'none', authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        excludeCredentials: [{ id: p.id.toString('base64url'), transports: ['internal', 'hybrid'] }],
+      })
+      expect(Buffer.from(p.handle, 'base64url')).toHaveLength(32)
+      expect(p.handle).not.toContain(account)
+      const phone = new Device()
+      const { json, headers } = await phone.ask('POST', `${OPEN}/start`)
+      expect(headers.getSetCookie().some(l => l.startsWith('__Host-device=') && l.includes('HttpOnly'))).toBe(true)
+      expect(json).toEqual({ options: { rpId: 'app.test', challenge: expect.any(String), timeout: 300_000, userVerification: 'required' } })
+      const r = await phone.ask('POST', OPEN, p.answer(json.options))
+      expect([r.status, r.json]).toEqual([200, {}])
+      expect(await accountOf(phone)).toBe(account)
+      // It counts as a proof.
+      expect((await phone.ask('POST', `${MINE}/start`)).status).toBe(200)
+    })
+
+    it('is not made without a fresh sign-in', async () => {
+      const d = new Device()
+      await d.signIn(someone())
+      const start = (await d.ask('POST', `${MINE}/start`)).json as Asked
+      await aWhileLater()
+      expect(said(await d.ask('POST', `${MINE}/start`))).toEqual([403, 'FRESH_SIGN_IN_NEEDED'])
+      expect(said(await new Device().ask('POST', `${MINE}/start`))).toEqual([401, 'SIGNED_OUT'])
+      // What was asked for in time belongs to this session.
+      expect((await d.ask('POST', MINE, new SoftPasskey(SITE).make(start))).status).toBe(200)
+    })
+
+    it('is only ever made for the person of the session', async () => {
+      const [a, b] = [new Device(), new Device()]
+      await a.signIn(someone())
+      await b.signIn(someone())
+      const forA = (await a.ask('POST', `${MINE}/start`)).json as Asked
+      // Another person's device with it, then its own once more: it is not used up by them.
+      expect(said(await b.ask('POST', MINE, { ...new SoftPasskey(SITE).make(forA), accountId: await accountOf(a) }))).toEqual(refused)
+      expect((await b.ask('GET', '/auth/v1/account')).json.passkeys).toHaveLength(0)
+      expect((await a.ask('POST', MINE, new SoftPasskey(SITE).make(forA))).status).toBe(200)
+      // Nor for the next one on the same device.
+      const again = (await a.ask('POST', `${MINE}/start`)).json as Asked
+      await a.signIn(someone())
+      expect(said(await a.ask('POST', MINE, new SoftPasskey(SITE).make(again)))).toEqual(refused)
+    })
+
+    const LIES: [string, Lie][] = [
+      ['from another site', { origin: 'https://app.test.evil.test' }],
+      ['from a page beside ours', { origin: 'https://other.app.test' }],
+      ['from an app, in a browser', { origin: `android:apk-key-hash:${ANDROID}` }],
+      ['for another domain', { domain: 'evil.test' }],
+      ['without a finger, a face or a lock', { verified: false }],
+      ['to a challenge of its own', { challenge: randomBytes(32).toString('base64url') }],
+      ['of the other kind', { type: 'webauthn.other' }],
+    ]
+    it.each(LIES)('is refused %s', async (_, lie) => {
+      const { d, p } = await owner()
+      expect(said((await add(d, new SoftPasskey(SITE), lie)).r)).toEqual(refused)
+      const thief = new Device()
+      expect(said(await open(thief, p, lie))).toEqual(refused)
+      expect((await thief.session()).status).toBe(401)
+      expect((await d.ask('GET', '/auth/v1/account')).json.passkeys).toHaveLength(1)
+    })
+
+    it('is refused with another key, another’s handle, or none', async () => {
+      const [a, b] = [await owner(), await owner()]
+      for (const lie of [{ forged: true }, { handle: b.p.handle }, { handle: null }, { handle: '' }]) {
+        expect(said(await open(new Device(), a.p, lie))).toEqual(refused)
+      }
+      const stranger = new SoftPasskey(SITE)
+      stranger.handle = a.p.handle
+      expect(said(await open(new Device(), stranger))).toEqual(refused)
+      expect((await open(new Device(), a.p)).status).toBe(200)
+    })
+
+    it('answers once, in 5 minutes, on the device that was asked', async () => {
+      const { p } = await owner()
+      const d = new Device()
+      const answer = p.answer(await ask(d))
+      const other = new Device()
+      await ask(other)
+      expect(said(await other.ask('POST', OPEN, answer))).toEqual(refused)
+      expect(said(await new Device().ask('POST', OPEN, answer))).toEqual(refused)
+      const both = await Promise.all([d.copy(), d.copy()].map(x => x.ask('POST', OPEN, answer)))
+      expect(both.map(r => r.status).sort()).toEqual([200, 400])
+      expect(said(await d.ask('POST', OPEN, answer))).toEqual(refused)
+
+      // A wrong answer uses it up too.
+      const asked = await ask(d)
+      expect(said(await d.ask('POST', OPEN, p.answer(asked, { forged: true })))).toEqual(refused)
+      expect(said(await d.ask('POST', OPEN, p.answer(asked)))).toEqual(refused)
+
+      const late = await ask(d)
+      await db.root`update signin.passkey_challenge set expires_at = now()`
+      expect(said(await d.ask('POST', OPEN, p.answer(late)))).toEqual(refused)
+    })
+
+    it('takes no challenge that was for something else', async () => {
+      const { d, p } = await owner()
+      const [signIn, confirm, make] = [
+        await ask(d), (await d.ask('POST', `${MINE}/confirm/start`)).json as Asked, (await d.ask('POST', `${MINE}/start`)).json as Asked,
+      ]
+      expect(said(await d.ask('POST', `${MINE}/confirm`, p.answer(signIn)))).toEqual(refused)
+      expect(said(await d.ask('POST', OPEN, p.answer(confirm)))).toEqual(refused)
+      expect(said(await d.ask('POST', MINE, new SoftPasskey(SITE).make({ ...make, challenge: signIn.challenge })))).toEqual(refused)
+      expect(said(await d.ask('POST', OPEN, p.answer(signIn, { challenge: make.challenge })))).toEqual(refused)
+
+      // "Is it you?" can be asked without a proof, so it must not make a passkey.
+      await aWhileLater()
+      const { challenge } = (await d.ask('POST', `${MINE}/confirm/start`)).json as Asked
+      expect(said(await d.ask('POST', MINE, new SoftPasskey(SITE).make({ ...make, challenge })))).toEqual(refused)
+      await itIsMe(d)
+      const fresh = (await d.ask('POST', `${MINE}/start`)).json as Asked
+      expect(said(await d.ask('POST', `${MINE}/confirm`, p.answer({ ...confirm, challenge: fresh.challenge })))).toEqual(refused)
+      expect((await d.ask('GET', '/auth/v1/account')).json.passkeys).toHaveLength(1)
+    })
+
+    it('that counts is refused once its count goes back, or comes twice', async () => {
+      const { p } = await owner()
+      p.counter = 7
+      expect((await open(new Device(), p)).status).toBe(200)
+      for (const counter of [7, 6, 0]) expect(said(await open(new Device(), p, { counter }))).toEqual(refused)
+      const two = [new Device(), new Device()]
+      const answers = [p.answer(await ask(two[0]), { counter: 8 }), p.answer(await ask(two[1]), { counter: 8 })]
+      const both = await Promise.all(two.map((x, i) => x.ask('POST', OPEN, answers[i])))
+      expect(both.map(r => r.status).sort()).toEqual([200, 400])
+    })
+
+    it('answers “Is it you?”, and never makes anybody somebody else', async () => {
+      const [a, b] = [await owner(), await owner()]
+      await aWhileLater()
+      const confirm = async (d: Device, p: SoftPasskey, lie: Lie = {}) =>
+        d.ask('POST', `${MINE}/confirm`, p.answer((await d.ask('POST', `${MINE}/confirm/start`)).json as Asked, lie))
+      const { json } = await a.d.ask('POST', `${MINE}/confirm/start`)
+      expect(json.allowCredentials).toEqual([{ id: a.p.id.toString('base64url'), type: 'public-key', transports: ['internal', 'hybrid'] }])
+      expect(said(await confirm(a.d, b.p))).toEqual(refused)
+      expect(said(await confirm(a.d, b.p, { handle: a.p.handle }))).toEqual(refused)
+      expect(said(await confirm(a.d, b.p, { handle: null }))).toEqual(refused)
+      expect(said(await confirm(a.d, a.p, { verified: false }))).toEqual(refused)
+      expect((await a.d.ask('DELETE', `${MINE}/${a.id}`)).json.code).toBe('FRESH_SIGN_IN_NEEDED')
+      expect((await confirm(a.d, a.p, { handle: null })).status).toBe(204)
+      expect(await accountOf(a.d)).toBe(a.account)
+      expect((await a.d.ask('POST', `${MINE}/start`)).status).toBe(200)
+      expect((await b.d.ask('POST', `${MINE}/start`)).json.code).toBe('FRESH_SIGN_IN_NEEDED')
+
+      const none = new Device()
+      await none.signIn(someone())
+      expect(said(await none.ask('POST', `${MINE}/confirm/start`))).toEqual(refused)
+    })
+
+    it('belongs to one account, and an account has ten at most', async () => {
+      const a = await owner()
+      const b = new Device()
+      await b.signIn(someone())
+      expect(said((await add(b, a.p)).r)).toEqual(refused)
+      expect(await accountOf(b)).not.toBe(a.account)
+      // Many at once, asked for while there was still room.
+      const asked: Asked[] = []
+      for (let i = 0; i < 12; i++) asked.push((await a.d.ask('POST', `${MINE}/start`)).json as Asked)
+      const all = await Promise.all(asked.map(o => a.d.copy().ask('POST', MINE, new SoftPasskey(SITE).make(o))))
+      expect(all.filter(r => r.status === 200)).toHaveLength(9)
+      expect(all.filter(r => r.json.code === 'TOO_MANY_PASSKEYS')).toHaveLength(3)
+      expect(said(await a.d.ask('POST', `${MINE}/start`))).toEqual([409, 'TOO_MANY_PASSKEYS'])
+    }, 20_000)
+
+    it('is listed, renamed and removed by its owner only', async () => {
+      const [a, b] = [await owner(), await owner()]
+      const list = async (d: Device) => (await d.ask('GET', '/auth/v1/account')).json.passkeys
+      expect(await list(a.d)).toEqual([{ id: a.id, name: 'Chrome, Windows', addedAt: expect.any(String), lastUsedAt: null }])
+      expect((await b.d.ask('PATCH', `${MINE}/${a.id}`, { name: 'Mine' })).status).toBe(204)
+      expect((await b.d.ask('DELETE', `${MINE}/${a.id}`)).status).toBe(204)
+      expect(await list(a.d)).toMatchObject([{ name: 'Chrome, Windows' }])
+      expect((await a.d.ask('PATCH', `${MINE}/${a.id}`, { name: ' Моят телефон <http://evil.test> ' })).status).toBe(204)
+      expect((await list(a.d))[0].name).toBe('Моят телефон http evil test')
+      expect(said(await a.d.ask('PATCH', `${MINE}/${a.id}`, { name: ' … ' }))).toEqual([400, 'NAME_NOT_VALID'])
+
+      const phone = new Device()
+      const answer = a.p.answer(await ask(phone))
+      mails = []
+      expect((await a.d.ask('DELETE', `${MINE}/${a.id}`)).status).toBe(204)
+      expect(mails.map(m => [m.to, m.subject])).toEqual([[a.email, 'A passkey was removed from your Tekiō account']])
+      expect(said(await phone.ask('POST', OPEN, answer))).toEqual(refused)
+      expect(await list(a.d)).toEqual([])
+      expect((await a.d.ask('DELETE', `${MINE}/${a.id}`)).status).toBe(204)
+      expect(mails).toHaveLength(1)
+    })
+
+    it('is told to the owner, and is not added when that cannot be', async () => {
+      const email = someone()
+      const d = new Device()
+      await d.signIn(email)
+      mailWorks = false
+      const { r, p } = await add(d)
+      expect(said(r)).toEqual([502, 'EMAIL_NOT_SENT'])
+      mailWorks = true
+      expect(said(await open(new Device(), p))).toEqual(refused)
+      mails = []
+      expect((await add(d)).r.status).toBe(200)
+      expect(mails.map(m => [m.to, m.subject])).toEqual([[email, 'A passkey was added to your Tekiō account']])
+      expect(mails[0].text).toMatch(/Added from: Chrome, Windows/)
+    })
+
+    it('tells the owner of a new device it opened', async () => {
+      const { p, email } = await owner()
+      mails = []
+      const phone = new Device()
+      await open(phone, p)
+      expect(mails.map(m => [m.to, m.subject])).toEqual([[email, 'A new device signed in to your Tekiō account']])
+      await open(phone, p)
+      expect(mails).toHaveLength(1)
+    })
+
+    it('of a thief does not outlive “It was not me”, whichever link is pressed', async () => {
+      const links: [string, (keys: string[]) => string][] = [['the first', k => k[0]], ['the passkey’s', k => k[1]], ['the last', k => k[2]]]
+      for (const [which, pick] of links) {
+        const { d, email, p, account } = await owner()
+        await db.root`update signin.passkey set created_at = created_at - interval '30 days' where account_id = ${account}`
+        mails = []
+        const thief = new Device()
+        await thief.signIn(email)
+        const keys = [undoKey()]
+        const theirs = await add(thief)
+        keys.push(undoKey())
+        await move(thief, someone())
+        keys.push(undoKey())
+        expect((await press(pick(keys))).json, which).toEqual({ email })
+        expect(said(await open(new Device(), theirs.p)), which).toEqual(refused)
+        // The owner's own, from before, still opens it.
+        const back = new Device()
+        expect((await open(back, p)).status, which).toBe(200)
+        expect(await accountOf(back)).toBe(account)
+        expect((await d.session()).status).toBe(401)
+      }
+    }, 20_000)
+
+    it('that was removed is not brought back by “It was not me”', async () => {
+      const { d, p, id, email, account } = await owner()
+      await db.root`update signin.passkey set created_at = created_at - interval '30 days' where account_id = ${account}`
+      const other = new Device()
+      await other.signIn(email)
+      const before = undoKey()
+      await d.ask('DELETE', `${MINE}/${id}`)
+      const removed = undoKey()
+      for (const key of [removed, before]) {
+        expect((await press(key)).status).toBe(200)
+        expect(said(await open(new Device(), p))).toEqual(refused)
+      }
+    })
+
+    it('does not get in while “It was not me” takes it away', async () => {
+      const email = someone()
+      const d = new Device()
+      await d.signIn(email)
+      const thief = new Device()
+      await thief.signIn(email)
+      const key = undoKey()
+      const { p } = await add(thief)
+      const phones = [new Device(), new Device(), new Device()]
+      const answers: object[] = []
+      for (const x of phones) answers.push(p.answer(await ask(x)))
+      await Promise.all([press(key), ...phones.map((x, i) => x.ask('POST', OPEN, answers[i]))])
+      for (const x of [thief, ...phones]) expect((await x.session()).status).toBe(401)
+    })
+
+    it('in an app answers from the app, and not from a page', async () => {
+      const app = new Device('app')
+      await app.signIn(someone())
+      const from = `android:apk-key-hash:${ANDROID}`
+      expect(said((await add(app)).r)).toEqual(refused)
+      const { p, r } = await add(app, new SoftPasskey(from))
+      expect(r.status).toBe(200)
+      const phone = new Device('app')
+      const start = await phone.ask('POST', `${OPEN}/start`)
+      expect(start.json.deviceKey).toMatch(/^tkd1_/)
+      expect(said(await phone.ask('POST', OPEN, p.answer(start.json.options, { origin: SITE })))).toEqual(refused)
+      expect(said(await open(phone, p, { origin: `android:apk-key-hash:${'B'.repeat(43)}` }))).toEqual(refused)
+      expect((await open(phone, p)).json.sessionKey).toMatch(/^tka1_/)
+      // The same passkey, in a browser.
+      expect((await open(new Device(), p, { origin: SITE })).status).toBe(200)
+    })
+
+    it('is asked for 200 times an hour from one network, and not without end', async () => {
+      const d = new Device()
+      const network = (await ask(d), (await db.root`select network_hmac from signin.passkey_challenge order by created_at desc limit 1`)[0].network_hmac)
+      await db.root`
+        insert into signin.passkey_challenge (hash, purpose, device_hash, network_hmac)
+        select decode(md5(i::text || ${network}), 'hex'), 'sign_in', 'x', ${network} from generate_series(1, 199) i`
+      const r = await d.ask('POST', `${OPEN}/start`)
+      expect(said(r)).toEqual([429, 'TOO_MANY_TRIES'])
+      expect(r.json.waitSeconds).toBeGreaterThan(3500)
+      expect((await new Device().ask('POST', `${OPEN}/start`)).status).toBe(200)
+      // The code does not wait for it.
+      expect((await d.code(someone())).status).toBe(200)
+    })
+  })
+
   describe('deleting the account', () => {
     // The shapes that matter: rows that go with the profile, rows nothing ties
     // to it, a log that points to a catalogue, and the login of Supabase Auth.
@@ -868,6 +1193,17 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
       const again = new Device()
       await again.signIn(next)
       expect(await accountOf(again)).not.toBe(id)
+    })
+
+    it('takes its passkeys along, and what was asked of one is forgotten in a day', async () => {
+      const { d, p, account } = await owner()
+      await ask(new Device())
+      expect((await d.ask('DELETE', '/auth/v1/account')).status).toBe(204)
+      expect(await db.root`select 1 from signin.passkey where account_id = ${account}`).toHaveLength(0)
+      expect(said(await open(new Device(), p))).toEqual(refused)
+      await db.root`update signin.passkey_challenge set created_at = now() - interval '2 days'`
+      await db.root`select signin.sweep()`
+      expect(await db.root`select 1 from signin.passkey_challenge`).toHaveLength(0)
     })
 
     it('is refused by the database too, without a proof or with an ended session', async () => {
@@ -933,6 +1269,8 @@ describe('the settings of the sign-in', () => {
       { ...raw, databaseKey: JSON.stringify({ ...jwk, x: other.x, y: other.y }) }, { ...raw, databaseKey: JSON.stringify({ ...jwk, x: 'AAAA' }) },
       { ...raw, hmacKeys: `1:${Buffer.from(jwk.d!, 'base64url').toString('base64')}` },
       { ...raw, origins: undefined }, { ...raw, origins: 'http://app.test' }, { ...raw, origins: 'https://app.test/' }, { ...raw, origins: '*' },
+      { ...raw, passkeyDomain: undefined }, { ...raw, passkeyDomain: 'pp.test' }, { ...raw, passkeyDomain: 'other.test' },
+      { ...raw, origins: `${SITE},https://app.other.test` }, { ...raw, androidKeys: 'AA:BB' },
     ]
     for (const b of bad) expect(() => readSettings(b), JSON.stringify(Object.keys(b))).toThrow(/Sign-in/)
     expect(() => readSettings(raw)).not.toThrow()

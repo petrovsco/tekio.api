@@ -11,6 +11,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import {
   answerCode, sendCode, accountOf, endOthers, renewKey, sessionOf, signOut,
   changeEmail, confirm, deleteAccount, sendChangeCode, sendConfirmCode, undo,
+  addPasskey, confirmWithPasskey, removePasskey, renamePasskey, signInWithPasskey, startConfirm, startPasskey, startSignIn,
   browserName, plainWords, databaseTokens, isKey, newKey, Refusal,
   type Asker, type SendMail, type Service, type Session, type Settings,
 } from '@tekio/signin'
@@ -103,7 +104,7 @@ const signOutRoute = createRoute({
 
 const accountRoute = createRoute({
   method: 'get', path: '/auth/v1/account', tags,
-  summary: 'The account’s address and the devices signed in to it.',
+  summary: 'The account’s address, its passkeys and the devices signed in to it.',
   responses: {
     200: json('The account.', z.object({
       email: z.string(),
@@ -111,6 +112,7 @@ const accountRoute = createRoute({
         id: z.string(), name: z.string(), place: z.string().nullable(),
         signedInAt: z.string(), lastSeenAt: z.string(), thisOne: z.boolean(),
       })),
+      passkeys: z.array(z.object({ id: z.string(), name: z.string(), addedAt: z.string(), lastUsedAt: z.string().nullable() })),
     }).openapi('Account')),
     ...signedInOnly,
   },
@@ -176,12 +178,92 @@ const deleteRoute = createRoute({
 
 const undoRoute = createRoute({
   method: 'post', path: '/auth/v1/undo', tags,
-  summary: '“It was not me”, from the link in an email: takes that change back with every later one, and signs every device out.',
+  summary: '“It was not me”, from the link in an email: takes that change back with every later one, removes the passkeys of the week before it, and signs every device out.',
   request: { body: { required: true, content: { 'application/json': { schema: z.object({ key: z.string().max(100).openapi({ description: 'What stands after the # in the link.' }) }) } } } },
   responses: {
     200: json('Taken back.', z.object({ email: z.string().openapi({ description: 'The address the account has from now on, where the link was sent.' }) })),
     410: no('UNDO_ENDED: used already, or older than 7 days.'), ...always,
   },
+})
+
+// A passkey's own words are fixed by WebAuthn, so they pass as they are. The
+// browser and Android each have a call that takes the options and gives the
+// answer, both as this JSON.
+const Options = z.looseObject({ challenge: z.string() }).openapi('PasskeyOptions', {
+  description: 'For the browser’s or Android’s own passkey call, as they are. Good for 5 minutes, once, on this device.',
+})
+const long = z.string().max(20_000)
+const credential = { id: z.string().max(1400), rawId: z.string().max(1400), type: z.literal('public-key'), clientExtensionResults: z.object({}), authenticatorAttachment: z.enum(['platform', 'cross-platform']).optional() }
+const PasskeyAnswer = z.object({
+  ...credential, response: z.object({ clientDataJSON: long, authenticatorData: long, signature: long, userHandle: z.string().max(200).optional() }),
+}).openapi('PasskeyAnswer')
+const NewPasskey = z.object({
+  ...credential, response: z.object({ clientDataJSON: long, attestationObject: long, transports: z.array(z.string().max(40)).max(20).optional() }),
+}).openapi('NewPasskey')
+const passkeyBody = <T extends z.ZodType>(schema: T) => ({ body: { required: true, content: { 'application/json': { schema } } } } as const)
+const tooMany = no('TOO_MANY_TRIES, with the seconds to wait.')
+const notIt = no('PASSKEY_REFUSED: not a passkey of ours, or an answer that came too late or twice.')
+
+const startSignInRoute = createRoute({
+  method: 'post', path: '/auth/v1/passkey/start', tags,
+  summary: 'What to ask a passkey with, before anything is pressed.',
+  responses: {
+    200: json('The options.', z.object({
+      options: Options,
+      deviceKey: z.string().optional().openapi({ description: 'For an app that sent none: its own key from now on, sent back as X-Device-Key.' }),
+    })),
+    429: tooMany, ...always,
+  },
+})
+
+const passkeyRoute = createRoute({
+  method: 'post', path: '/auth/v1/passkey', tags,
+  summary: 'Sign in with a passkey, on the device that asked for the options.',
+  request: passkeyBody(PasskeyAnswer),
+  responses: { 200: json('Signed in.', NewKey), 400: notIt, ...always },
+})
+
+const startConfirmRoute = createRoute({
+  method: 'post', path: '/auth/v1/account/passkeys/confirm/start', tags,
+  summary: '“Is it you?”: what to ask one of the account’s own passkeys with.',
+  responses: { 200: json('The options.', Options), 400: no('PASSKEY_REFUSED: the account has none.'), 429: tooMany, ...signedInOnly },
+})
+
+const confirmPasskeyRoute = createRoute({
+  method: 'post', path: '/auth/v1/account/passkeys/confirm', tags,
+  summary: 'Answer it. For 10 minutes from now the account can be changed on this device.',
+  request: passkeyBody(PasskeyAnswer),
+  responses: { 204: { description: 'It is them.' }, 400: notIt, ...signedInOnly },
+})
+
+const startPasskeyRoute = createRoute({
+  method: 'post', path: '/auth/v1/account/passkeys/start', tags,
+  summary: 'What to make a new passkey with.',
+  responses: { 200: json('The options.', Options), 409: no('TOO_MANY_PASSKEYS: the account has ten.'), 429: tooMany, ...freshOnly },
+})
+
+const addPasskeyRoute = createRoute({
+  method: 'post', path: '/auth/v1/account/passkeys', tags,
+  summary: 'Add the passkey that was made. The account’s address is told, with a way to take it back.',
+  request: passkeyBody(NewPasskey),
+  responses: {
+    200: json('Added.', z.object({ id: z.string(), name: z.string() })), 400: notIt, 409: no('TOO_MANY_PASSKEYS: the account has ten.'),
+    502: no('EMAIL_NOT_SENT: the owner could not be told, so nothing was added.'), ...signedInOnly,
+  },
+})
+
+const renamePasskeyRoute = createRoute({
+  method: 'patch', path: '/auth/v1/account/passkeys/{id}', tags,
+  summary: 'Give a passkey another name.',
+  request: { params: z.object({ id: z.uuid() }), body: { required: true, content: { 'application/json': { schema: z.object({ name: z.string().max(200) }) } } } },
+  responses: { 204: { description: 'Done.' }, 400: no('NAME_NOT_VALID: no letter or digit in it.'), ...signedInOnly },
+})
+
+const removePasskeyRoute = createRoute({
+  method: 'delete', path: '/auth/v1/account/passkeys/{id}', tags,
+  summary: 'Remove a passkey. It opens nothing from now on, and the account’s address is told.',
+  request: { params: z.object({ id: z.uuid() }) },
+  responses: { 204: { description: 'Removed.' }, ...freshOnly },
 })
 
 export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined) {
@@ -194,7 +276,8 @@ export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined)
 
   const service = (): Service => {
     const { settings, send } = on()
-    return { hmac: settings.hmac, send, site: settings.origins[0] }
+    const { hmac, origins, passkeyDomain, androidApps } = settings
+    return { hmac, send, site: origins[0], passkeys: { domain: passkeyDomain, sites: origins, apps: androidApps } }
   }
 
   /** Runs on the sign-in's database. Only a Refusal is an answer; any other
@@ -321,6 +404,20 @@ export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined)
     return c.json(give(c, a.client, key), 200)
   })
 
+  app.openapi(startSignInRoute, async c => {
+    const a = asker(c)
+    const deviceKey = a.deviceKey ?? newKey('device')
+    const options = await using(sql => startSignIn(sql, service(), deviceKey, a))
+    if (a.client === 'web') setCookie(c, DEVICE, deviceKey, { ...COOKIE, maxAge: 400 * DAY })
+    return c.json({ options: { ...options }, ...(a.client === 'app' && !a.deviceKey ? { deviceKey } : {}) }, 200)
+  })
+  app.openapi(passkeyRoute, async c => {
+    const a = asker(c)
+    if (!a.deviceKey) throw new Refusal('PASSKEY_REFUSED')
+    const { key } = await using(sql => signInWithPasskey(sql, service(), c.req.valid('json'), a.deviceKey!, a))
+    return c.json(give(c, a.client, key), 200)
+  })
+
   app.openapi(sessionRoute, async c =>
     c.json(await signedIn(c, async (_, s) => ({ userId: s.accountId, renewalDue: s.renewalDue })), 200))
 
@@ -360,6 +457,31 @@ export function signInRoutes(app: OpenAPIHono, config: SignInConfig | undefined)
   app.openapi(changeEmailRoute, async c => {
     const a = asker(c)
     await signedIn(c, (sql, s) => changeEmail(sql, service(), s, c.req.valid('param').id, c.req.valid('json').code, a))
+    return c.body(null, 204)
+  })
+  app.openapi(startConfirmRoute, async c => {
+    const a = asker(c)
+    return c.json({ ...await signedIn(c, (sql, s) => startConfirm(sql, service(), s, a)) }, 200)
+  })
+  app.openapi(confirmPasskeyRoute, async c => {
+    await signedIn(c, (sql, s) => confirmWithPasskey(sql, service(), s, c.req.valid('json')))
+    return c.body(null, 204)
+  })
+  app.openapi(startPasskeyRoute, async c => {
+    const a = asker(c)
+    return c.json({ ...await signedIn(c, (sql, s) => startPasskey(sql, service(), s, a)) }, 200)
+  })
+  app.openapi(addPasskeyRoute, async c => {
+    const a = asker(c)
+    return c.json(await signedIn(c, (sql, s) => addPasskey(sql, service(), s, c.req.valid('json'), a)), 200)
+  })
+  app.openapi(renamePasskeyRoute, async c => {
+    await signedIn(c, (sql, s) => renamePasskey(sql, s, c.req.valid('param').id, c.req.valid('json').name))
+    return c.body(null, 204)
+  })
+  app.openapi(removePasskeyRoute, async c => {
+    const a = asker(c)
+    await signedIn(c, (sql, s) => removePasskey(sql, service(), s, c.req.valid('param').id, a))
     return c.body(null, 204)
   })
   app.openapi(deleteRoute, async c => {

@@ -260,7 +260,7 @@ no longer match the routes, so a route change is committed with the regenerated 
 
 `@tekio/signin` ([packages/signin/src/index.ts](packages/signin/src/index.ts)) is
 the sign-in that replaces Supabase Auth (`tekio.rfcs/rfcs/0119-own-sign-in.md`):
-an emailed code, and sessions looked up on every request so they end at once.
+an emailed code, passkeys, and sessions looked up on every request so they end at once.
 Its routes are `/api/auth/v1/*`
 ([packages/api/src/signIn.ts](packages/api/src/signIn.ts)). For every other route
 the same file turns a session into a token signed for that one request, valid for
@@ -269,8 +269,8 @@ a minute, so the loaders and the database policies read the person as before.
 - **It is off unless `SIGN_IN` is `on`** for the Worker; off, its routes answer
   503 and only Supabase tokens are taken. On, a missing or weak setting stops the
   Worker from starting. It needs the secrets `SIGNIN_HMAC_KEYS`,
-  `SIGNIN_DATABASE_KEY` and `BREVO_API_KEY`, the settings `SIGNIN_ORIGINS` and
-  `SIGNIN_MAIL_FROM`, and a Hyperdrive binding `SIGNIN_DB` with **caching
+  `SIGNIN_DATABASE_KEY` and `BREVO_API_KEY`, the settings `SIGNIN_ORIGINS`,
+  `SIGNIN_PASSKEY_DOMAIN` and `SIGNIN_MAIL_FROM`, and a Hyperdrive binding `SIGNIN_DB` with **caching
   disabled**: a cached lookup would keep an ended session alive.
 - **`SIGNIN_DATABASE_KEY` can sign a token for any user.** It is a Worker secret
   and stands nowhere else.
@@ -278,13 +278,21 @@ a minute, so the loaders and the database policies read the person as before.
   `signin.account` and `signin.account_email`, by hand, under the user id their
   rows are filed under. Without one, the first code to that address opens a new,
   empty account.
-- **Changing the account needs more than a session**: a sign-in or an emailed code
-  from the last 10 minutes on that device. The app does not count the minutes. It
+- **Changing the account needs more than a session**: a sign-in, an emailed code or
+  a passkey from the last 10 minutes on that device. The app does not count the minutes. It
   asks for the change, and on `FRESH_SIGN_IN_NEEDED` asks "Is it you?"
   (`/account/confirm`) and then for the same change again.
-- **A new device and a changed email are told by email**, with a link that takes
-  them back for 7 days ("It was not me"). It takes back every later change too and
-  signs every device out. The link leads to `/undo` on the first of
+- **Every passkey belongs to `SIGNIN_PASSKEY_DOMAIN`**, one domain for staging and
+  production because they share the accounts. Changing it loses every passkey. An
+  Android app may use them once the SHA-256 of its signing key, in base64url, is in
+  `SIGNIN_ANDROID_KEYS`; a store that signs the app itself adds a second one.
+- **The passkey library is loaded only when a passkey is used**
+  ([packages/signin/src/passkeys.ts](packages/signin/src/passkeys.ts)): it is a third
+  of the Worker, and every start would wait for it. Keep it behind that `import()`.
+- **A new device, a changed email and a passkey added or removed are told by email**,
+  with a link that takes them back for 7 days ("It was not me"). It takes back every
+  later change too, removes the passkeys added in the week before it, and signs every
+  device out. A removed passkey stays removed. The link leads to `/undo` on the first of
   `SIGNIN_ORIGINS`, with its key after the `#`. For those days nobody else can have
   the address an account was moved away from.
 - **Deleting an account is one database function**, `signin.delete_account`, the only

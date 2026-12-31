@@ -8,6 +8,9 @@ export { accountOf, endOthers, renewKey, sessionOf, signOut, type Session } from
 export { browserName, plainWords, type Asker } from './asker'
 export { databaseTokens, isKey, newKey } from './keys'
 export { brevo, type SendMail } from './mail'
+export {
+  addPasskey, confirmWithPasskey, removePasskey, renamePasskey, signInWithPasskey, startConfirm, startPasskey, startSignIn,
+} from './passkeys'
 export { Refusal } from './refusal'
 export type { Service } from './service'
 export { readSettings, type Settings } from './settings'
