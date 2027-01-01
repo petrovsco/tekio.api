@@ -277,7 +277,8 @@ Its routes are `/api/auth/v1/*`
 the same file turns a session into a token signed for that one request, valid for
 a minute, so the loaders and the database policies read the person as before.
 
-- **It is off unless `SIGN_IN` is `on`** for the Worker; off, its routes answer
+- **It is off unless `SIGN_IN` is `on`** for the Worker, as it is for staging's in
+  `wrangler.jsonc`; off, its routes answer
   503 and only Supabase tokens are taken. On, a missing or weak setting stops the
   Worker from starting. It needs the secrets `SIGNIN_HMAC_KEYS`,
   `SIGNIN_DATABASE_KEY` and `BREVO_API_KEY`, the settings `SIGNIN_ORIGINS`,
