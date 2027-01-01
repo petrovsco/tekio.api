@@ -4,6 +4,7 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import { READINESS_METHODS } from '@tekio/core'
 import { DateQuery, ErrorBody, json, failures } from './schemas'
+import { needsConsent } from './consent'
 
 const security = [{ bearer: [] }]
 
@@ -22,7 +23,7 @@ export const profileRoute = createRoute({
   method: 'patch', path: '/profile', security,
   summary: 'Change any of the profile’s settings; the ones not sent stay as they are.',
   request: { body: { required: true, content: { 'application/json': { schema: ProfilePatch } } } },
-  responses: { 204: { description: 'Saved.' }, ...failures },
+  responses: { 204: { description: 'Saved.' }, ...failures, ...needsConsent },
 })
 
 export const Section = z.object({
@@ -62,7 +63,7 @@ export const lastSyncRoute = createRoute({
 export const requestSyncRoute = createRoute({
   method: 'post', path: '/sync/garmin', security,
   summary: 'Ask for a Garmin sync now. A run already open is returned rather than a second one started.',
-  responses: { 200: json('The run asked for.', SyncRun), ...failures },
+  responses: { 200: json('The run asked for.', SyncRun), ...failures, ...needsConsent },
 })
 
 export const syncRunRoute = createRoute({
