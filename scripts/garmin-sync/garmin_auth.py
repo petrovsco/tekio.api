@@ -101,6 +101,28 @@ def rest_check(resp: requests.Response, what: str) -> None:
         sys.exit(f"Supabase {what} failed ({why(resp)})")
 
 
+def stop_if_consent_ended() -> None:
+    """End the run, quietly, when the person took back their yes to health data
+    (RFC 0120): what they erased must not come back the next morning."""
+    resp = requests.get(
+        rest_url("health_consents"),
+        params={
+            "select": "ended_at",
+            "user_id": f"eq.{env('TEKIO_USER_ID')}",
+            "order": "id.desc",
+            "limit": "1",
+        },
+        headers=rest_headers(),
+        timeout=30,
+    )
+    # An unanswered question is not a yes: the run fails and says so.
+    rest_check(resp, "health_consents read")
+    rows = resp.json() or []
+    if rows and rows[0]["ended_at"]:
+        print("The consent to health data was taken back. Nothing is fetched.")
+        sys.exit(0)
+
+
 def as_int(v) -> int | None:
     """Garmin sometimes returns HR/HRV/score as floats (e.g. 81.0); the DB columns are int."""
     return int(round(v)) if v is not None else None

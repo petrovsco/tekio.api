@@ -24,7 +24,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import requests
 
-from garmin_auth import as_int, detail, env, garmin_client, rest_check, rest_headers, rest_url
+from garmin_auth import as_int, detail, env, garmin_client, rest_check, rest_headers, rest_url, stop_if_consent_ended
 
 
 def _time_of_day(epoch_ms_local: int | None) -> str | None:
@@ -84,6 +84,7 @@ def upsert(rows: list[dict]) -> None:
 def main() -> None:
     user_id = env("TEKIO_USER_ID")
     days = int(os.getenv("SYNC_DAYS", "3"))
+    stop_if_consent_ended()
 
     rows: list[dict] = []
     # Everything needing Garmin happens inside the block; leaving it saves the

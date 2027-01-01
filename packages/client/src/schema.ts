@@ -2406,6 +2406,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -2480,6 +2489,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
                     };
                 };
                 /** @description No such logged cardio session of yours. */
@@ -2607,6 +2625,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -2672,6 +2699,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
                     };
                 };
                 /** @description No such logged night of yours. */
@@ -2797,6 +2833,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -2860,6 +2905,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
                     };
                 };
                 /** @description No such logged weigh-in of yours. */
@@ -2987,6 +3041,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -3052,6 +3115,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
                     };
                 };
                 /** @description No such logged donation of yours. */
@@ -3180,6 +3252,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -3246,6 +3327,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
                     };
                 };
                 /** @description No such logged sauna bout of yours. */
@@ -3374,6 +3464,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -3440,6 +3539,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
                     };
                 };
                 /** @description No such logged cold bout of yours. */
@@ -3584,6 +3692,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -3666,6 +3783,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
                     };
                 };
                 /** @description No such logged sport session of yours. */
@@ -3990,6 +4116,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
+                    };
+                };
             };
         };
         post?: never;
@@ -4049,6 +4184,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
                     };
                 };
             };
@@ -4807,6 +4951,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
+                    };
+                };
             };
         };
         trace?: never;
@@ -4927,6 +5080,140 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/consent/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The words of the consent to keep health data, and whether the person has agreed to them. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The words, and the yes if there is one. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HealthConsent"];
+                    };
+                };
+                /** @description A parameter is missing or malformed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No valid access token. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /** Agree to the words read. Agreeing twice is one yes. Words that have changed since are refused with a 400. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The words, and the yes. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HealthConsent"];
+                    };
+                };
+                /** @description A parameter is missing or malformed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No valid access token. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Take the yes back. This erases every health reading, and cannot be undone; the training stays. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Taken back, and erased. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A parameter is missing or malformed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No valid access token. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sync/garmin": {
         parameters: {
             query?: never;
@@ -5009,6 +5296,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentNeeded"];
                     };
                 };
             };
@@ -6324,6 +6620,12 @@ export interface components {
             showInMenu: boolean;
             sortOrder: number;
         };
+        ConsentNeeded: {
+            /** @description What to say if the answer is no. */
+            error: string;
+            /** @enum {string} */
+            code: "CONSENT_NEEDED";
+        };
         ProfilePatch: {
             /** @enum {string} */
             weekStartDay?: "monday" | "sunday";
@@ -6344,6 +6646,24 @@ export interface components {
              * @enum {string|null}
              */
             readinessMethod?: "overnight_hrv" | "morning_hrv" | "check_in" | null;
+        };
+        HealthConsent: {
+            title: string;
+            lines: string[];
+            /** @description Sent back with a yes, so what is recorded is what was read. */
+            version: string;
+            /** @description Beside the box, which is never ticked beforehand. */
+            box: string;
+            /** @description Said before a yes is taken back. */
+            withdraw: {
+                title: string;
+                lines: string[];
+            };
+            /** @description The yes that stands for these words, or null. */
+            given: {
+                /** @description The moment of the yes, ISO 8601. */
+                at: string;
+            } | null;
         };
         SyncRun: {
             id: number;

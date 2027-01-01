@@ -89,6 +89,9 @@ them. An activity already in the table is skipped, so a re-run writes nothing.
   syncs. It's **idempotent** — upserts on the `(user_id, log_date)` key.
 - Only objective columns are written (`source='garmin'`). Your subjective
   `quality` stars and `notes` are never overwritten.
+- **Taking back the yes to health data stops it** (RFC 0120). Each sync first
+  reads the newest row of `health_consents`; one that has ended ends the run
+  before Garmin is asked, so what the person erased does not come back.
 - **On demand from Home** (RFC 0110). The line beside the wordmark ("Garmin ·
   08:02") calls `request_garmin_sync` in Supabase, which writes a `sync_runs`
   row and dispatches [garmin-sync-now.yml](../../.github/workflows/garmin-sync-now.yml)

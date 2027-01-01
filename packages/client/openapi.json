@@ -4666,6 +4666,25 @@
           "sortOrder"
         ]
       },
+      "ConsentNeeded": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "What to say if the answer is no."
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "CONSENT_NEEDED"
+            ]
+          }
+        },
+        "required": [
+          "error",
+          "code"
+        ]
+      },
       "ProfilePatch": {
         "type": "object",
         "properties": {
@@ -4724,6 +4743,71 @@
             "description": "How readiness is read; null picks the best one with data."
           }
         }
+      },
+      "HealthConsent": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "string",
+            "description": "Sent back with a yes, so what is recorded is what was read."
+          },
+          "box": {
+            "type": "string",
+            "description": "Beside the box, which is never ticked beforehand."
+          },
+          "withdraw": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "title",
+              "lines"
+            ],
+            "description": "Said before a yes is taken back."
+          },
+          "given": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "at": {
+                "type": "string",
+                "description": "The moment of the yes, ISO 8601."
+              }
+            },
+            "required": [
+              "at"
+            ],
+            "description": "The yes that stands for these words, or null."
+          }
+        },
+        "required": [
+          "title",
+          "lines",
+          "version",
+          "box",
+          "withdraw",
+          "given"
+        ]
       },
       "SyncRun": {
         "type": "object",
@@ -8092,6 +8176,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
+                }
+              }
+            }
           }
         }
       }
@@ -8198,6 +8292,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
                 }
               }
             }
@@ -8343,6 +8447,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
+                }
+              }
+            }
           }
         }
       }
@@ -8422,6 +8536,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
                 }
               }
             }
@@ -8558,6 +8682,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
+                }
+              }
+            }
           }
         }
       }
@@ -8628,6 +8762,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
                 }
               }
             }
@@ -8770,6 +8914,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
+                }
+              }
+            }
           }
         }
       }
@@ -8846,6 +9000,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
                 }
               }
             }
@@ -8989,6 +9153,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
+                }
+              }
+            }
           }
         }
       }
@@ -9066,6 +9240,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
                 }
               }
             }
@@ -9209,6 +9393,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
+                }
+              }
+            }
           }
         }
       }
@@ -9286,6 +9480,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
                 }
               }
             }
@@ -9482,6 +9686,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
+                }
+              }
+            }
           }
         }
       }
@@ -9612,6 +9826,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
                 }
               }
             }
@@ -10018,6 +10242,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
+                }
+              }
+            }
           }
         }
       }
@@ -10081,6 +10315,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
                 }
               }
             }
@@ -10992,6 +11236,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
+                }
+              }
+            }
           }
         }
       }
@@ -11109,6 +11363,149 @@
         }
       }
     },
+    "/api/consent/health": {
+      "get": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Consent"
+        ],
+        "summary": "The words of the consent to keep health data, and whether the person has agreed to them.",
+        "responses": {
+          "200": {
+            "description": "The words, and the yes if there is one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthConsent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Consent"
+        ],
+        "summary": "Agree to the words read. Agreeing twice is one yes. Words that have changed since are refused with a 400.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The words, and the yes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthConsent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Consent"
+        ],
+        "summary": "Take the yes back. This erases every health reading, and cannot be undone; the training stays.",
+        "responses": {
+          "204": {
+            "description": "Taken back, and erased."
+          },
+          "400": {
+            "description": "A parameter is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sync/garmin": {
       "get": {
         "security": [
@@ -11191,6 +11588,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_NEEDED: this is health data, and no yes stands. Show the words from GET /consent/health, and after a yes send the same request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentNeeded"
                 }
               }
             }
