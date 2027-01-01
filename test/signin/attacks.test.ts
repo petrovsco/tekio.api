@@ -228,7 +228,8 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
       await phone.code(someone())
       expect(mails.at(-1)!.text).toContain('Asked from: the Tekiō app')
       for (const m of mails) {
-        expect(m.text).not.toMatch(/https?:|evil\.test|blocked|call|555/)
+        // Without the code: one of its own may hold 555.
+        expect(m.text.replace(/^\d{4} \d{4}\n/, '')).not.toMatch(/https?:|evil\.test|blocked|call|555|^\d/)
         expect(m.subject).not.toMatch(/\d/)
       }
     })
