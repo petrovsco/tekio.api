@@ -16,7 +16,7 @@ const jwk = { ...generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.e
 const raw = { hmacKeys: `1:${randomBytes(32).toString('base64')}`, databaseKey: JSON.stringify(jwk), origins: SITE, passkeyDomain: 'app.test', androidKeys: ANDROID }
 
 type Db = Awaited<ReturnType<typeof startDatabase>>
-interface Mail { to: string; subject: string; text: string }
+interface Mail { to: string; subject: string; text: string; html: string }
 
 describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
   let db: Db
@@ -232,6 +232,7 @@ describe.skipIf(!hasDatabase)('attacks on the sign-in', () => {
       for (const m of mails) {
         // Without the code: one of its own may hold 555.
         expect(m.text.replace(/^\d{4} \d{4}\n/, '')).not.toMatch(/https?:|evil\.test|blocked|call|555|^\d/)
+        expect(m.html).not.toMatch(/evil\.test|blocked|0800|\+1/)
         expect(m.subject).not.toMatch(/\d/)
       }
     })
