@@ -18,14 +18,25 @@
   "observability": { "enabled": false },
   // The addresses are set by hand and never here: an upload would take them,
   // and their DNS records, without asking. Each Worker has two secrets,
-  // SUPABASE_URL and SUPABASE_ANON_KEY.
+  // SUPABASE_URL and SUPABASE_ANON_KEY, and where SIGN_IN is on three more:
+  // SIGNIN_HMAC_KEYS, SIGNIN_DATABASE_KEY and BREVO_API_KEY.
   "env": {
     // stg-api.tekio.fyi
     "staging": {
       "name": "tekio-api-staging",
       // Dublin, beside the database.
       "placement": { "region": "aws:eu-west-1" },
-      "vars": { "APP_ENV": "staging" }
+      "vars": {
+        "APP_ENV": "staging",
+        // Our own sign-in (RFC 0119). Without this line only Supabase's is taken.
+        "SIGN_IN": "on",
+        "SIGNIN_ORIGINS": "https://stg-app.tekio.fyi",
+        "SIGNIN_PASSKEY_DOMAIN": "tekio.fyi",
+        "SIGNIN_MAIL_FROM": "no-reply@tekio.fyi"
+      },
+      // To the database as signin_service. Its caching is off and must stay so:
+      // a cached lookup would keep an ended session alive.
+      "hyperdrive": [{ "binding": "SIGNIN_DB", "id": "9ad7fc6d6ac8486db1dc8f182e7bf787" }]
     },
     // api.tekio.fyi
     "production": {
