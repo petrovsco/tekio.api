@@ -8,13 +8,17 @@ export interface Settings {
   /** The sites that may use the cookie, such as `https://app.example.com`. The
    *  first is the app's own, where the links in the emails lead. */
   origins: string[]
+  /** The domain every passkey belongs to. Changing it loses them all. */
+  passkeyDomain: string
+  /** The Android apps that may use one, as a passkey names them. */
+  androidApps: string[]
 }
 
 const fail = (what: string): never => { throw new Error(`Sign-in: ${what}`) }
 
 /** `raw` as the environment holds it. Throws with the setting's name, never
  *  with its value. */
-export function readSettings(raw: { hmacKeys?: string; databaseKey?: string; origins?: string }): Settings {
+export function readSettings(raw: { hmacKeys?: string; databaseKey?: string; origins?: string; passkeyDomain?: string; androidKeys?: string }): Settings {
   const byNumber = new Map<string, Buffer>()
   const seen = new Set<string>()
   for (const entry of (raw.hmacKeys || fail('SIGNIN_HMAC_KEYS is missing')).split(',')) {
@@ -44,5 +48,14 @@ export function readSettings(raw: { hmacKeys?: string; databaseKey?: string; ori
     try { url = new URL(o) } catch { throw new Error('Sign-in: SIGNIN_ORIGINS holds something that is no address') }
     if (url.origin !== o || url.protocol !== 'https:') fail('SIGNIN_ORIGINS takes https origins with nothing after them')
   }
-  return { hmac: { newest: [...byNumber.keys()][0], byNumber }, databaseKey: jwk, origins }
+  // No default: whoever runs a copy of this has a domain of their own.
+  const passkeyDomain = raw.passkeyDomain || fail('SIGNIN_PASSKEY_DOMAIN is missing')
+  for (const o of origins) {
+    if (!`.${new URL(o).hostname}`.endsWith(`.${passkeyDomain}`)) fail('SIGNIN_PASSKEY_DOMAIN is not the domain of every one of SIGNIN_ORIGINS')
+  }
+  const androidApps = (raw.androidKeys || '').split(',').map(k => k.trim()).filter(Boolean).map(k => {
+    if (!/^[\w-]{43}$/.test(k)) fail('SIGNIN_ANDROID_KEYS takes SHA-256 fingerprints in base64url')
+    return `android:apk-key-hash:${k}`
+  })
+  return { hmac: { newest: [...byNumber.keys()][0], byNumber }, databaseKey: jwk, origins, passkeyDomain, androidApps }
 }

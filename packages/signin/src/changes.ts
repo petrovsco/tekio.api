@@ -7,7 +7,7 @@ import { lock, lockAddresses, type Service } from './service'
 
 /** Notes a change and returns the key that takes it back. */
 export async function noteChange(
-  tx: TransactionSql, accountId: string, kind: 'new_device' | 'email', old?: { typed: string; compared: string },
+  tx: TransactionSql, accountId: string, kind: 'new_device' | 'email' | 'passkey_added' | 'passkey_removed', old?: { typed: string; compared: string },
 ): Promise<string> {
   const key = newKey('undo')
   await tx`
@@ -29,8 +29,10 @@ export async function isHeld(tx: TransactionSql, compared: string, accountId?: s
   return held.length > 0
 }
 
-/** "It was not me": takes a change back with every later one, and signs every
- *  device out. Needs no session, because the owner may not have one any more.
+/** "It was not me": takes a change back with every later one, removes the
+ *  passkeys of the week before it, and signs every device out. Needs no
+ *  session, because the owner may not have one any more. A removed passkey stays
+ *  removed: a code always works, and it may be the thief who holds that one.
  *  Returns the address the account has from now on, where the link was sent. */
 export async function undo(sql: Sql, key: string): Promise<{ email: string }> {
   if (!isKey('undo', key)) throw new Refusal('UNDO_ENDED')
@@ -57,6 +59,11 @@ export async function undo(sql: Sql, key: string): Promise<{ email: string }> {
         update signin.account_email set typed = ${before.old_typed}, compared = ${before.old_compared}, verified_at = now()
         where account_id = ${change.account_id}`
     }
+    // Those made before this change too: a thief makes one first, and the
+    // owner may press only the last link.
+    await tx`
+      delete from signin.passkey where account_id = ${change.account_id} and created_at > (
+        select created_at - interval '7 days' from signin.account_change where id = ${change.id}::bigint)`
     await tx`
       update signin.account_change set undone_at = now()
       where account_id = ${change.account_id} and id >= ${change.id}::bigint and undone_at is null`

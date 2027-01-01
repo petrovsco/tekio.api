@@ -2,9 +2,11 @@
 // is stored, so a session is looked up on every request and ends at once.
 import type { Sql, TransactionSql } from 'postgres'
 import type { Asker } from './asker'
+import { noteChange, undoLink } from './changes'
 import { hashOf, newKey } from './keys'
-import { copiedMail, type SendMail } from './mail'
+import { copiedMail, newDeviceMail, type SendMail } from './mail'
 import { Refusal } from './refusal'
+import type { Service } from './service'
 
 export interface Session {
   id: string
@@ -18,16 +20,39 @@ export interface Session {
   device: Buffer
 }
 
-export async function openSession(tx: TransactionSql, accountId: string, device: Buffer, asker: Asker): Promise<{ key: string }> {
+type Proof = 'code' | 'passkey'
+
+export async function openSession(tx: TransactionSql, accountId: string, device: Buffer, asker: Asker, proof: Proof): Promise<{ key: string }> {
   // One session a device: the one it had, whoever's it was, is over.
   await tx`update signin.session set ended_at = now(), ended_why = 'replaced' where device_hash = ${device} and ended_at is null`
   const [s] = await tx<{ id: string }[]>`
     insert into signin.session (account_id, client, device_hash, device_name, place, proof)
-    values (${accountId}, ${asker.client}, ${device}, ${asker.deviceName}, ${asker.place}, 'code') returning id`
+    values (${accountId}, ${asker.client}, ${device}, ${asker.deviceName}, ${asker.place}, ${proof}) returning id`
   const key = newKey(asker.client)
   await tx`insert into signin.session_key (hash, session_id, state) values (${hashOf(key)}, ${s.id}, 'current')`
   await tx`insert into signin.security_event (account_id, session_id, kind) values (${accountId}, ${s.id}, 'signed_in')`
   return { key }
+}
+
+type News = { to: string; undo: string } | null
+
+/** Lets somebody who proved who they are into an account that is there already.
+ *  A device it has not seen comes back as news, for its owner to be told. */
+export async function enter(
+  tx: TransactionSql, account: { id: string; typed: string }, device: Buffer, asker: Asker, proof: Proof,
+): Promise<{ key: string; news: News }> {
+  const seen = await tx`
+    select 1 from signin.session
+    where account_id = ${account.id} and device_hash = ${device} and ended_why is distinct from 'undone' limit 1`
+  const { key } = await openSession(tx, account.id, device, asker, proof)
+  return { key, news: seen.length ? null : { to: account.typed, undo: await noteChange(tx, account.id, 'new_device') } }
+}
+
+/** After the sign-in: the person is in, whether or not the email goes out. */
+export async function tellOfDevice(it: Service, news: News, asker: Asker): Promise<void> {
+  if (!news) return
+  await it.send(newDeviceMail(news.to, asker, undoLink(it, news.undo)))
+    .catch(e => console.error('Sign-in: a new device was not told about.', e instanceof Error ? e.message : ''))
 }
 
 interface Found {
@@ -133,6 +158,7 @@ export async function endOthers(sql: Sql, session: Session, id?: string): Promis
 export interface Account {
   email: string
   devices: { id: string; name: string; place: string | null; signedInAt: string; lastSeenAt: string; thisOne: boolean }[]
+  passkeys: { id: string; name: string; addedAt: string; lastUsedAt: string | null }[]
 }
 
 export async function accountOf(sql: Sql, session: Session): Promise<Account> {
@@ -141,11 +167,16 @@ export async function accountOf(sql: Sql, session: Session): Promise<Account> {
     select id, device_name, place, created_at, last_seen_at from signin.session
     where account_id = ${session.accountId} and ended_at is null and expires_at > now() and last_seen_at > now() - interval '90 days'
     order by last_seen_at desc`
+  const passkeys = await sql<{ id: string; name: string; created_at: Date; last_used_at: Date | null }[]>`
+    select id, name, created_at, last_used_at from signin.passkey where account_id = ${session.accountId} order by created_at`
   return {
     email: typed,
     devices: devices.map(d => ({
       id: d.id, name: d.device_name, place: d.place, thisOne: d.id === session.id,
       signedInAt: d.created_at.toISOString(), lastSeenAt: d.last_seen_at.toISOString(),
+    })),
+    passkeys: passkeys.map(p => ({
+      id: p.id, name: p.name, addedAt: p.created_at.toISOString(), lastUsedAt: p.last_used_at?.toISOString() ?? null,
     })),
   }
 }

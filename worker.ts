@@ -16,6 +16,7 @@ function signIn(): SignInConfig | undefined {
   return {
     settings: readSettings({
       hmacKeys: process.env.SIGNIN_HMAC_KEYS, databaseKey: process.env.SIGNIN_DATABASE_KEY, origins: process.env.SIGNIN_ORIGINS,
+      passkeyDomain: process.env.SIGNIN_PASSKEY_DOMAIN, androidKeys: process.env.SIGNIN_ANDROID_KEYS,
     }),
     send: brevo(need('BREVO_API_KEY'), { name: 'Tekiō', email: need('SIGNIN_MAIL_FROM') }),
     // Written by Cloudflare over anything the client sent.

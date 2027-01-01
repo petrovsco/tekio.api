@@ -45,10 +45,10 @@ ${CODE[purpose].not} Never give the code to anyone who asks for it.
 `,
 })
 
-const notMe = (link: string) => `If it was not you, open this link and press "It was not me":
+const notMe = (link: string, back = 'takes this back with every change to the account after it') => `If it was not you, open this link and press "It was not me":
 ${link}
 
-It signs every device out, and takes this back with every change to the account after it. It works once, for 7 days.
+It signs every device out, removes the passkeys added in the last week, and ${back}. It works once, for 7 days.
 `
 
 export const newDeviceMail = (to: string, asker: Asker, link: string): Mail => ({
@@ -72,6 +72,30 @@ Changed from: ${asking(asker)}
 If it was you, there is nothing to do.
 
 ${notMe(link)}`,
+})
+
+export const passkeyAddedMail = (to: string, asker: Asker, link: string): Mail => ({
+  to,
+  subject: 'A passkey was added to your Tekiō account',
+  text: `Whoever holds this passkey can sign in to your account with a finger, a face or a screen lock.
+
+Added from: ${asking(asker)}
+
+If it was you, there is nothing to do.
+
+${notMe(link)}`,
+})
+
+export const passkeyRemovedMail = (to: string, asker: Asker, link: string): Mail => ({
+  to,
+  subject: 'A passkey was removed from your Tekiō account',
+  text: `It no longer opens your account. A code to this address still does.
+
+Removed from: ${asking(asker)}
+
+If it was you, there is nothing to do.
+
+${notMe(link, 'takes back every change to the account after this one. The passkey itself does not come back; add it again once you are in')}`,
 })
 
 export const deletedMail = (to: string): Mail => ({

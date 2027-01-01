@@ -44,6 +44,82 @@
           }
         }
       },
+      "PasskeyOptions": {
+        "type": "object",
+        "properties": {
+          "challenge": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge"
+        ],
+        "additionalProperties": {},
+        "description": "For the browser’s or Android’s own passkey call, as they are. Good for 5 minutes, once, on this device."
+      },
+      "PasskeyAnswer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1400
+          },
+          "rawId": {
+            "type": "string",
+            "maxLength": 1400
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "public-key"
+            ]
+          },
+          "clientExtensionResults": {
+            "type": "object",
+            "properties": {}
+          },
+          "authenticatorAttachment": {
+            "type": "string",
+            "enum": [
+              "platform",
+              "cross-platform"
+            ]
+          },
+          "response": {
+            "type": "object",
+            "properties": {
+              "clientDataJSON": {
+                "type": "string",
+                "maxLength": 20000
+              },
+              "authenticatorData": {
+                "type": "string",
+                "maxLength": 20000
+              },
+              "signature": {
+                "type": "string",
+                "maxLength": 20000
+              },
+              "userHandle": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "clientDataJSON",
+              "authenticatorData",
+              "signature"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "rawId",
+          "type",
+          "clientExtensionResults",
+          "response"
+        ]
+      },
       "Account": {
         "type": "object",
         "properties": {
@@ -86,11 +162,41 @@
                 "thisOne"
               ]
             }
+          },
+          "passkeys": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "addedAt": {
+                  "type": "string"
+                },
+                "lastUsedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "addedAt",
+                "lastUsedAt"
+              ]
+            }
           }
         },
         "required": [
           "email",
-          "devices"
+          "devices",
+          "passkeys"
         ]
       },
       "SentCode": {
@@ -103,6 +209,68 @@
         },
         "required": [
           "id"
+        ]
+      },
+      "NewPasskey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1400
+          },
+          "rawId": {
+            "type": "string",
+            "maxLength": 1400
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "public-key"
+            ]
+          },
+          "clientExtensionResults": {
+            "type": "object",
+            "properties": {}
+          },
+          "authenticatorAttachment": {
+            "type": "string",
+            "enum": [
+              "platform",
+              "cross-platform"
+            ]
+          },
+          "response": {
+            "type": "object",
+            "properties": {
+              "clientDataJSON": {
+                "type": "string",
+                "maxLength": 20000
+              },
+              "attestationObject": {
+                "type": "string",
+                "maxLength": 20000
+              },
+              "transports": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "clientDataJSON",
+              "attestationObject"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "rawId",
+          "type",
+          "clientExtensionResults",
+          "response"
         ]
       },
       "HomeRead": {
@@ -4949,6 +5117,128 @@
         }
       }
     },
+    "/api/auth/v1/passkey/start": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "What to ask a passkey with, before anything is pressed.",
+        "responses": {
+          "200": {
+            "description": "The options.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "options": {
+                      "$ref": "#/components/schemas/PasskeyOptions"
+                    },
+                    "deviceKey": {
+                      "type": "string",
+                      "description": "For an app that sent none: its own key from now on, sent back as X-Device-Key."
+                    }
+                  },
+                  "required": [
+                    "options"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_TRIES, with the seconds to wait.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/passkey": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Sign in with a passkey, on the device that asked for the options.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PASSKEY_REFUSED: not a passkey of ours, or an answer that came too late or twice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/v1/session": {
       "get": {
         "tags": [
@@ -5107,7 +5397,7 @@
         "tags": [
           "Sign-in"
         ],
-        "summary": "The account’s address and the devices signed in to it.",
+        "summary": "The account’s address, its passkeys and the devices signed in to it.",
         "responses": {
           "200": {
             "description": "The account.",
@@ -5677,12 +5967,452 @@
         }
       }
     },
+    "/api/auth/v1/account/passkeys/confirm/start": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "“Is it you?”: what to ask one of the account’s own passkeys with.",
+        "responses": {
+          "200": {
+            "description": "The options.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PASSKEY_REFUSED: the account has none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_TRIES, with the seconds to wait.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/account/passkeys/confirm": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Answer it. For 10 minutes from now the account can be changed on this device.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "It is them."
+          },
+          "400": {
+            "description": "PASSKEY_REFUSED: not a passkey of ours, or an answer that came too late or twice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/account/passkeys/start": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "What to make a new passkey with.",
+        "responses": {
+          "200": {
+            "description": "The options.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FRESH_SIGN_IN_NEEDED: ask “Is it you?” with a code to the account’s address, then ask for this again. Or NOT_ALLOWED, as elsewhere.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TOO_MANY_PASSKEYS: the account has ten.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_TRIES, with the seconds to wait.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/account/passkeys": {
+      "post": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Add the passkey that was made. The account’s address is told, with a way to take it back.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPasskey"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PASSKEY_REFUSED: not a passkey of ours, or an answer that came too late or twice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TOO_MANY_PASSKEYS: the account has ten.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "EMAIL_NOT_SENT: the owner could not be told, so nothing was added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/v1/account/passkeys/{id}": {
+      "patch": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Give a passkey another name.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "description": "NAME_NOT_VALID: no letter or digit in it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ALLOWED: another site asked, or a key came in the wrong place.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Remove a passkey. It opens nothing from now on, and the account’s address is told.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "401": {
+            "description": "SIGNED_OUT: the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FRESH_SIGN_IN_NEEDED: ask “Is it you?” with a code to the account’s address, then ask for this again. Or NOT_ALLOWED, as elsewhere.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE: the sign-in did not answer. The session, if any, stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/v1/undo": {
       "post": {
         "tags": [
           "Sign-in"
         ],
-        "summary": "“It was not me”, from the link in an email: takes that change back with every later one, and signs every device out.",
+        "summary": "“It was not me”, from the link in an email: takes that change back with every later one, removes the passkeys of the week before it, and signs every device out.",
         "requestBody": {
           "required": true,
           "content": {
