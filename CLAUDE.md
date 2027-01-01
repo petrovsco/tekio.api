@@ -307,6 +307,13 @@ a minute, so the loaders and the database policies read the person as before.
   device out. A removed passkey stays removed. The link leads to `/undo` on the first of
   `SIGNIN_ORIGINS`, with its key after the `#`. For those days nobody else can have
   the address an account was moved away from.
+- **Every email is one `Letter`** ([packages/signin/src/layout.ts](packages/signin/src/layout.ts)),
+  from which its plain text and its HTML are both made. An email with a code holds no
+  link. The mark is loaded from `tekio.fyi`, so that file has to stay there.
+- **Brevo adds an "Unsubscribe" to every email**, and an address that used it gets no
+  code any more, without an error. So a request for a code first lifts that block.
+  Brevo also follows the links and the opening of an HTML email; its account setting
+  that makes this anonymous is not in this repository.
 - **Deleting an account is one database function**, `signin.delete_account`, the only
   thing the sign-in's role can do outside its own schema. It deletes from every table
   in `public` that has a `user_id`, so a new table with a person's rows needs that
